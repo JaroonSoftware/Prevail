@@ -4,7 +4,7 @@ import DocumentLink from "../../components/DocumentLink";
 import React, { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 
-import { Row, Col, Space, Descriptions, Table, Collapse } from "antd";
+import { Row, Col, Space, Descriptions, Table, Collapse, Card, Tag } from "antd";
 import { Typography, Button, Form, message, Modal, Alert } from "antd";
 import { ArrowLeftOutlined, PrinterOutlined } from "@ant-design/icons";
 
@@ -35,19 +35,26 @@ export default function SOView() {
   const [cancelling, setCancelling] = useState(false);
   const [masterItems, setMasterItems] = useState([]);
   const [detailItems, setDetailItems] = useState([]);
+  const [deliveryNotes, setDeliveryNotes] = useState([]);
+  const [loading, setLoading] = useState(false);
   const [lastItems, setLastItems] = useState([]);
   const [soCode, setSoCode] = useState(null);
 
   useEffect(() => {
+    let active = true;
     const initial = async () => {
 
       if (!config?.code) return;
+      setLoading(true);
+      setDeliveryNotes([]);
       try {
         const res = await soservice.get(config.code);
+        if (!active) return;
         const {
-          data: { header, detail },
+          data: { header, detail, delivery_notes },
         } = res.data;
 
+        setDeliveryNotes(delivery_notes || []);
         setMaster(header || {});
         setSoCode(header?.socode || "");
         form.setFieldsValue({
@@ -60,18 +67,22 @@ export default function SOView() {
         setPending([]);
         if (header?.doc_status === 'รอยืนยันใบขายสินค้า') {
           const result = await aiSoService.pending(header.socode);
+          if (!active) return;
           setPending(result?.data?.data || []);
         }
         buildLastUpdateInfo(header || {});
       } catch (err) {
+        if (!active) return;
         console.warn(err);
         const data = err?.response?.data;
         message.error(data?.message || "Fail to load Sales Order");
+      } finally {
+        if (active) setLoading(false);
       }
     };
 
     initial();
-    return () => {};
+    return () => { active = false; };
   }, [config]);
 
   useEffect(() => {
@@ -289,6 +300,28 @@ export default function SOView() {
         style={{ backgroundColor: "transparent" }}
         items={detailItems}
       />
+
+      <Card title={`ใบส่งสินค้าที่อ้างอิงใบขายนี้ (${deliveryNotes.length} ใบ)`}>
+        <Table
+          size="small"
+          rowKey="dncode"
+          loading={loading}
+          dataSource={deliveryNotes}
+          pagination={false}
+          scroll={{ x: 650 }}
+          locale={{ emptyText: "ยังไม่มีใบส่งสินค้าที่อ้างอิงใบขายนี้" }}
+          columns={[
+            { title: "เลขที่ใบส่งสินค้า", dataIndex: "dncode", width: 180,
+              render: (code) => <DocumentLink type="dncode" code={code} /> },
+            { title: "วันที่ใบส่งสินค้า", dataIndex: "dndate", width: 150,
+              render: (date) => date && !String(date).startsWith("0000") && dayjs(date).isValid() ? dayjs(date).format(dateFormat) : "-" },
+            { title: "สถานะ", dataIndex: "doc_status",
+              render: (status) => status ? <Tag color={status === "ยกเลิก" ? "red" : "blue"}>{status}</Tag> : "-" },
+            { title: "สถานะตัดสต๊อก", dataIndex: "issue_status",
+              render: (status) => status ? <Tag>{status}</Tag> : "-" },
+          ]}
+        />
+      </Card>
 
       <Descriptions
         bordered

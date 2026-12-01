@@ -3,8 +3,8 @@
    เลือกวันที่นัดส่ง (ค่าเริ่มต้น = วันนี้) · รีเฟรชเองทุก 2 นาที
    ติ๊กลูกค้าที่รับแจ้งเตือนได้ที่หน้าข้อมูลลูกค้า
    ============================================================================ */
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Button, Card, Col, DatePicker, Flex, Input, Row, Segmented, Statistic, Table, Tag, Tooltip, Typography } from "antd";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Alert, Button, Card, Col, DatePicker, Flex, Input, Row, Segmented, Statistic, Table, Tabs, Tag, Tooltip, Typography } from "antd";
 import { ReloadOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { requestService as api } from "../../service/Request.service";
@@ -23,26 +23,35 @@ export default function DailyOrderDashboard() {
   const [error, setError] = useState(null);
   const [filter, setFilter] = useState("none");
   const [search, setSearch] = useState("");
+  const [dnFilter, setDnFilter] = useState("none");
+  const [dnSearch, setDnSearch] = useState("");
   const [updatedAt, setUpdatedAt] = useState(null);
+  const requestId = useRef(0);
 
   const load = useCallback(async (silent = false) => {
+    const request = ++requestId.current;
     if (!silent) setLoading(true);
     try {
       const r = await api.get(`/dashboard/daily-orders.php?date=${date.format("YYYY-MM-DD")}`, { ignoreLoading: true });
+      if (request !== requestId.current) return;
       setRows(r?.data?.data || []);
       setError(null);
       setUpdatedAt(dayjs());
     } catch (e) {
+      if (request !== requestId.current) return;
       setError(e?.response?.data?.message || "โหลดข้อมูลไม่สำเร็จ");
     } finally {
-      setLoading(false);
+      if (request === requestId.current) setLoading(false);
     }
   }, [date]);
 
   useEffect(() => {
+    const requests = requestId;
+    setRows([]);
+    setUpdatedAt(null);
     load();
     const t = setInterval(() => load(true), 120000);
-    return () => clearInterval(t);
+    return () => { clearInterval(t); requests.current++; };
   }, [load]);
 
   const count = (s) => rows.filter((r) => r.status === s).length;
@@ -51,6 +60,13 @@ export default function DailyOrderDashboard() {
     (filter === "all" || r.status === filter) &&
     (!q || r.cuscode.toLowerCase().includes(q) || (r.cusname || "").toLowerCase().includes(q))
   ), [rows, filter, q]);
+
+  const dnCount = (status) => rows.filter((row) => row.dn_status === status).length;
+  const dnQuery = dnSearch.trim().toLowerCase();
+  const shownDeliveries = useMemo(() => rows.filter((row) =>
+    (dnFilter === "all" || row.dn_status === dnFilter) &&
+    (!dnQuery || String(row.cuscode).toLowerCase().includes(dnQuery) || (row.cusname || "").toLowerCase().includes(dnQuery))
+  ), [rows, dnFilter, dnQuery]);
 
   const columns = [
     { title: "รหัสลูกค้า", dataIndex: "cuscode", width: 120, sorter: (a, b) => a.cuscode.localeCompare(b.cuscode) },
@@ -100,19 +116,27 @@ export default function DailyOrderDashboard() {
   return (
     <Flex vertical gap={12} style={{ padding: 8 }}>
       <Flex justify="space-between" align="center" wrap="wrap" gap={8}>
-        <Typography.Title level={3} className="m-0 !text-zinc-800">ลูกค้าที่ยังไม่ออกใบขายสินค้า</Typography.Title>
+        <Typography.Title level={3} className="m-0 !text-zinc-800">ติดตามเอกสารลูกค้ารายวัน</Typography.Title>
         <Flex gap={8} wrap="wrap" align="center">
-          <span>วันที่นัดส่ง</span>
+          <span>วันที่รายงาน</span>
           <DatePicker value={date} format="DD/MM/YYYY" allowClear={false} onChange={(d) => d && setDate(d)} />
           <Button icon={<ReloadOutlined />} onClick={() => load()} loading={loading}>รีเฟรช</Button>
         </Flex>
       </Flex>
       <Typography.Text type="secondary">
-        แสดงเฉพาะลูกค้าที่ติ๊ก "รับแจ้งเตือนรายงานทุกวัน" ในหน้าข้อมูลลูกค้า · นับใบขายตามวันที่นัดส่ง (ไม่นับใบที่ยกเลิก)
+        แสดงเฉพาะลูกค้าที่ติ๊ก "รับแจ้งเตือนรายงานทุกวัน" ในหน้าข้อมูลลูกค้า
         {updatedAt && ` · อัปเดต ${updatedAt.format("HH:mm")} (รีเฟรชเองทุก 2 นาที)`}
       </Typography.Text>
       {error && <Alert type="error" showIcon message={error} />}
 
+      <Tabs defaultActiveKey="sales" items={[
+        {
+          key: "sales",
+          label: "ลูกค้าที่ยังไม่ออกใบขายสินค้า",
+          children: <Flex vertical gap={12}>
+      <Typography.Text type="secondary">
+        นับใบขายตามวันที่นัดส่ง {date.format("DD/MM/YYYY")} (ไม่นับใบที่ยกเลิก)
+      </Typography.Text>
       <Row gutter={[12, 12]}>
         {stat("none", "ยังไม่ออกใบขาย", "#cf1322")}
         {stat("draft", "รอยืนยัน (AI)", "#d46b08")}
@@ -131,6 +155,55 @@ export default function DailyOrderDashboard() {
         <Table rowKey="cuscode" size="small" loading={loading} columns={columns} dataSource={shown}
           pagination={{ pageSize: 50, showSizeChanger: true }} scroll={{ x: 900 }} />
       </Card>
+
+          </Flex>,
+        },
+        {
+          key: "delivery",
+          label: "ลูกค้าที่ยังไม่ออกใบส่งของ",
+          children: <Flex vertical gap={12}>
+      <Typography.Text type="secondary">
+        ใช้ลูกค้าที่รับแจ้งเตือนรายงานทุกวันชุดเดียวกัน · นับตามวันที่ใบส่งของ {date.format("DD/MM/YYYY")} (ไม่นับใบที่ยกเลิก)
+      </Typography.Text>
+      <Row gutter={[12, 12]}>
+        {[
+          { key: "none", title: "ยังไม่ออกใบส่งของ", color: "#cf1322" },
+          { key: "done", title: "ออกใบส่งของแล้ว", color: "#389e0d" },
+        ].map((item) => (
+          <Col xs={12} key={item.key}>
+            <Card size="small" hoverable onClick={() => setDnFilter(item.key)}
+              style={{ borderColor: dnFilter === item.key ? item.color : undefined, cursor: "pointer" }}>
+              <Statistic title={item.title} value={dnCount(item.key)} valueStyle={{ color: item.color }} />
+            </Card>
+          </Col>
+        ))}
+      </Row>
+      <Card size="small">
+        <Flex justify="space-between" wrap="wrap" gap={8} style={{ marginBottom: 8 }}>
+          <Segmented value={dnFilter} onChange={setDnFilter} options={[
+            { value: "none", label: `ยังไม่ออก (${dnCount("none")})` },
+            { value: "done", label: `ออกแล้ว (${dnCount("done")})` },
+            { value: "all", label: `ทั้งหมด (${rows.length})` },
+          ]} />
+          <Input allowClear placeholder="ค้นหารหัส/ชื่อลูกค้า" value={dnSearch} onChange={(e) => setDnSearch(e.target.value)} style={{ width: 240 }} />
+        </Flex>
+        <Table rowKey="cuscode" size="small" loading={loading} dataSource={shownDeliveries}
+          pagination={{ pageSize: 50, showSizeChanger: true }} scroll={{ x: 1000 }}
+          locale={{ emptyText: "ไม่พบลูกค้าในเงื่อนไขที่เลือก" }}
+          columns={[
+            ...columns.slice(0, 4),
+            { title: "สถานะใบส่งของ", dataIndex: "dn_status", width: 160,
+              render: (status) => <Tag color={status === "done" ? "green" : "red"}>{status === "done" ? "ออกใบส่งของแล้ว" : "ยังไม่ออกใบส่งของ"}</Tag> },
+            { title: "จำนวนใบส่งของ", dataIndex: "dn_count", width: 130, align: "center",
+              sorter: (a, b) => a.dn_count - b.dn_count, render: (count) => `${count || 0} ใบ` },
+            { title: "เลขที่ใบส่งของ", dataIndex: "dncodes", width: 260,
+              render: (codes) => codes?.length ? <Flex gap={8} wrap="wrap">{codes.map((code) => <DocumentLink key={code} type="dncode" code={code} />)}</Flex> : "-" },
+          ]}
+        />
+      </Card>
+          </Flex>,
+        },
+      ]} />
     </Flex>
   );
 }

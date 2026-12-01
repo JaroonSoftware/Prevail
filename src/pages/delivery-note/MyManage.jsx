@@ -14,12 +14,12 @@ import {
   Modal,
   Tabs,
 } from "antd";
-import { Card, Col, Divider, Flex, Row, Space, Popconfirm, Select } from "antd";
+import { Card, Col, Divider, Flex, Row, Space, Select } from "antd";
 import OptionService from "../../service/Options.service";
 import CustomerService from "../../service/Customer.Service";
 import DeliveryNoteService from "../../service/DeliveryNote.service";
 import BillingNoteService from "../../service/BillingNote.Service";
-import { SearchOutlined, SaveFilled,QuestionCircleOutlined, PlusOutlined } from "@ant-design/icons";
+import { SearchOutlined, SaveFilled, PlusOutlined } from "@ant-design/icons";
 import { InputNumber, Radio, Tag } from "antd";
 import SOService from "../../service/SO.service";
 import ModalCustomers from "../../components/modal/customers/ModalCustomers";
@@ -105,7 +105,7 @@ function DeliveryNoteManage() {
     }
   };
 
-  /* ใบขายที่มีสินค้านี้อยู่แล้ว (ในใบขายเดิม หรือเพิ่มใหม่ค้างไว้ในใบส่งของนี้) เลือกไม่ได้ */
+  /* ใบขายที่มีสินค้านี้อยู่แล้ว — แค่แสดงป้ายเตือน ยังเลือกเพิ่มได้ (เป็นบรรทัดใหม่) */
   const soHasItem = (so, stcode) => !!stcode && (
     String(so?.stcodes || "").split(",").includes(String(stcode)) ||
     listDetail.some((x) => x.socode === so?.socode && String(x.stcode) === String(stcode))
@@ -116,9 +116,7 @@ function DeliveryNoteManage() {
     if (!(Number(extra.qty) > 0)) return message.warning("จำนวนต้องมากกว่า 0");
     if (!extra.unit) return message.warning("กรุณาเลือกหน่วย");
     if (!extra.socode) return message.warning("กรุณาเลือกใบขายสินค้าที่จะเพิ่มรายการนี้เข้าไป");
-    if (soHasItem(extraSoList.find((x) => x.socode === extra.socode) || { socode: extra.socode }, extra.stcode)) {
-      return message.warning(`ใบขายสินค้า ${extra.socode} มีสินค้านี้อยู่แล้ว — เลือกใบขายอื่น`);
-    }
+
     const it = itemOptions.find((o) => o.value === extra.stcode);
     setListDetail((prev) => [...prev, {
       _new: true, code: `new-${Date.now()}`, socode: extra.socode, stcode: extra.stcode, stname: it?.stname || "",
@@ -397,25 +395,26 @@ function DeliveryNoteManage() {
         title: (
           <Flex align="center" gap={2} className="text-red-700">
             <TbExclamationCircle style={{ fontSize: "1.5rem" }} />
-            {"ยืนยันที่จะยกเลิกใบส่งสินค้า"}
+            {"ยกเลิกใบส่งสินค้าและใบขายสินค้า"}
           </Flex>
         ),
         icon: <></>,
-        content: "ต้องการยกเลิกใบส่งสินค้า ใช่หรือไม่",
-        okText: "ยืนยัน",
+        content: "ระบบจะยกเลิกใบส่งสินค้านี้ พร้อมใบขายสินค้าที่อ้างอิงทั้งหมด ต้องการยกเลิกพร้อมกันใช่หรือไม่?",
+        okText: "ยืนยันยกเลิกทั้งสองเอกสาร",
         okType: "danger",
-        cancelText: "ยกเลิก",
+        cancelText: "กลับ",
         onOk() {
-          dnservice
+          return dnservice
             .deleted(formDetail.dncode)
             .then((r) => {
               handleClose().then((r) => {
-                message.success("ยกเลิกใบส่งสินค้าสำเร็จ");
+                message.success("ยกเลิกใบส่งสินค้าและใบขายสินค้าที่อ้างอิงสำเร็จ");
               });
             })
             .catch((err) => {
-              message.error("Request Delivery Note fail.");
+              message.error(err?.response?.data?.message || "ยกเลิกเอกสารไม่สำเร็จ");
               console.warn(err);
+              throw err;
             });
           // setListSouce((state) => state.filter( soc => soc.stcode !== key));
         },
@@ -623,23 +622,17 @@ function DeliveryNoteManage() {
         {!billingInfo?.hasBilling &&
             config?.action !== "create" &&
             !isSalesman && (
-              <Popconfirm
-                placement="topRight"
-                title="ยืนยันการยกเลิก"
-                description="คุณแน่ใจที่จะยกเลิกใบส่งสินค้า?"
-                icon={<QuestionCircleOutlined style={{ color: "red" }} />}
-                onConfirm={() => handleCancleDN()}
-              >
                 <Button
                   className="bn-center justify-center"
                   icon={<CloseCircleFilledIcon style={{ fontSize: "1rem" }} />}
                   type="primary"
                   style={{ width: "9.5rem" }}
+                  onClick={handleCancleDN}
+                  disabled={receiptLocked}
                   danger
                 >
                   ยกเลิกใบส่งสินค้า
                 </Button>
-              </Popconfirm>
             )}
           <Button
             className="bn-center justify-center"
@@ -807,9 +800,7 @@ function DeliveryNoteManage() {
               onChange={(code) => {
                 const it = itemOptions.find((o) => o.value === code);
                 setExtra((e) => {
-                  const cur = extraSoList.find((x) => x.socode === e.socode);
-                  return { ...e, stcode: code, unit: it?.unit || e.unit, price: Number(it?.price || 0),
-                    socode: cur && soHasItem(cur, code) ? null : e.socode };
+                  return { ...e, stcode: code, unit: it?.unit || e.unit, price: Number(it?.price || 0) };
                 });
               }} />
           </Col>
@@ -833,17 +824,13 @@ function DeliveryNoteManage() {
             </Divider>
             <Table size="small" rowKey="socode" loading={extraSoLoading} dataSource={extraSoList} pagination={false} scroll={{ y: 380 }}
               locale={{ emptyText: "ไม่มีใบขายสินค้าของลูกค้านี้ในเดือนนี้" }}
-              rowClassName={(r) => (soHasItem(r, extra.stcode) ? "opacity-50" : "")}
-              onRow={(r) => ({
-                onClick: () => { if (!soHasItem(r, extra.stcode)) setExtra((e) => ({ ...e, socode: r.socode })); },
-                style: { cursor: soHasItem(r, extra.stcode) ? "not-allowed" : "pointer" },
-              })}
+              onRow={(r) => ({ onClick: () => setExtra((e) => ({ ...e, socode: r.socode })), style: { cursor: "pointer" } })}
               columns={[
-                { title: "", key: "pick", width: 40, render: (_, r) => <Radio checked={extra.socode === r.socode} disabled={soHasItem(r, extra.stcode)} /> },
+                { title: "", key: "pick", width: 40, render: (_, r) => <Radio checked={extra.socode === r.socode} /> },
                 { title: "เลขที่ใบขายสินค้า", dataIndex: "socode", width: 340, render: (v, r) => (
                   <Space size={4} wrap>{v}
                     {listDetail.some((x) => !x._new && x.socode === v) && <Tag color="blue">ใบขายของใบส่งของนี้</Tag>}
-                    {soHasItem(r, extra.stcode) && <Tag color="red">มีสินค้านี้แล้ว</Tag>}
+                    {soHasItem(r, extra.stcode) && <Tag color="orange">มีสินค้านี้อยู่แล้ว (เพิ่มเป็นบรรทัดใหม่)</Tag>}
                   </Space>) },
                 { title: "วันที่", dataIndex: "sodate", width: 110, render: (v) => (v ? dayjs(v).format("DD/MM/YYYY") : "-") },
                 { title: "วันนัดส่ง", dataIndex: "deldate", width: 110, render: (v) => (v && !String(v).startsWith("0000") ? dayjs(v).format("DD/MM/YYYY") : "-") },

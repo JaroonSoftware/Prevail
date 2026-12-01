@@ -53,11 +53,29 @@ try {
     $st = $conn->prepare($sql);
     $st->execute(array('d' => $date));
     $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+
+    // Read DN headers separately: multiple SOs/items must not multiply DN counts.
+    $dnSql = "SELECT m.cuscode, m.dncode
+        FROM dnmaster m
+        INNER JOIN customer c ON c.cuscode = m.cuscode
+        WHERE c.daily_alert = 'Y' AND COALESCE(c.active_status, 'Y') = 'Y'
+          AND m.dndate >= :start_date AND m.dndate < :end_date
+          AND COALESCE(m.doc_status, '') <> 'ยกเลิก'
+        ORDER BY m.cuscode, m.dncode";
+    $dnStmt = $conn->prepare($dnSql);
+    $dnStmt->execute(['start_date' => $date, 'end_date' => $d->modify('+1 day')->format('Y-m-d')]);
+    $deliveries = [];
+    foreach ($dnStmt->fetchAll(PDO::FETCH_ASSOC) as $dn) {
+        $deliveries[$dn['cuscode']][] = $dn['dncode'];
+    }
     foreach ($rows as &$r) {
         $r['so_count'] = (int)$r['so_count'];
         $r['draft_count'] = (int)$r['draft_count'];
         $r['po_count'] = (int)$r['po_count'];
         $r['status'] = $r['so_count'] > 0 ? 'done' : ($r['draft_count'] > 0 ? 'draft' : 'none');
+        $r['dncodes'] = $deliveries[$r['cuscode']] ?? [];
+        $r['dn_count'] = count($r['dncodes']);
+        $r['dn_status'] = $r['dn_count'] > 0 ? 'done' : 'none';
     }
     unset($r);
     dd_json(array('status' => 1, 'date' => $date, 'data' => $rows));

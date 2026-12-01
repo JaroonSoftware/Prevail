@@ -25,6 +25,7 @@ import OptionService from "../../service/Options.service";
 
 import dayjs from "dayjs";
 import "./item-form.css";
+import { saveWithDuplicateWarning } from "./saveWithDuplicateWarning";
 
 /* จำนวนช่องชื่อย่อยที่ให้กรอก */
 const ALIAS_SLOTS = 5;
@@ -128,24 +129,32 @@ const ItemsManage = ({ embedded = false, initialItem = {}, onSaved, onCancel, on
     if (savingRef.current) return;
     savingRef.current = true; setSaving(true); onBusyChange?.(true);
     const source = { ...formDetail, ...values, stcode: String(values.stcode || '').trim() };
-    /* ชื่อสินค้าซ้ำกับสินค้าอื่นในระบบ -> เตือนก่อนบันทึก (ไม่บล็อก บางครั้งชื่อซ้ำแต่คนละขนาด/หน่วย) */
     try {
-      const all = (await opService.optionsItems({ p: 'items' }))?.data?.data || [];
-      const norm = (x) => String(x || '').replace(/\s+/g, '').toLowerCase();
-      const dups = all.filter((i) => norm(i.stname) === norm(source.stname) && String(i.stcode) !== source.stcode);
-      if (dups.length) {
-        const ok = await new Promise((resolve) => Modal.confirm({
+      const saved = await saveWithDuplicateWarning(
+        config.action === 'create' ? itemservice.create : itemservice.update,
+        source,
+        (dups) => new Promise((resolve) => Modal.confirm({
           title: 'ชื่อสินค้าซ้ำกับสินค้าที่มีอยู่แล้ว',
-          content: <>{dups.map((d) => <div key={d.stcode}>• {d.stcode} {d.stname} ({d.unit || '-'})</div>)}<div style={{ marginTop: 8 }}>ต้องการบันทึกต่อหรือไม่?</div></>,
-          okText: 'บันทึกต่อ', cancelText: 'กลับไปแก้',
+          width: 620,
+          content: <>
+            <div>ชื่อที่กรอก: {source.stname}</div>
+            <div style={{ maxHeight: 300, overflowY: 'auto', marginTop: 12 }}>
+              {dups.map((d) => <div key={d.stcode} style={{ marginBottom: 8 }}>
+                <strong>{d.stcode}</strong> — {d.stname} · หน่วย {d.unit || '-'}
+                {' · '}{d.active_status === 'Y' ? 'เปิดใช้งาน' : 'ปิดใช้งาน'}
+              </div>)}
+            </div>
+            <div style={{ marginTop: 8 }}>กรุณาตรวจสอบว่าเป็นสินค้าคนละรายการ หากเป็นสินค้าเดียวกันให้กลับไปใช้รหัสเดิม</div>
+          </>,
+          okText: 'ยืนยันบันทึกชื่อซ้ำ', cancelText: 'กลับไปตรวจสอบ',
+          autoFocusButton: 'cancel',
           onOk: () => resolve(true), onCancel: () => resolve(false),
-        }));
-        if (!ok) { savingRef.current = false; setSaving(false); onBusyChange?.(false); return; }
+        }))
+      );
+      if (!saved) {
+        savingRef.current = false; setSaving(false); onBusyChange?.(false);
+        return;
       }
-    } catch { /* ตรวจชื่อซ้ำไม่ได้ ไม่ขวางการบันทึก */ }
-    try {
-      if (config.action === 'create') await itemservice.create(source);
-      else await itemservice.update(source);
     } catch (err) {
       if (err?.response?.data?.code === 'DUPLICATE_ITEM_CODE') {
         form.setFields([{ name: 'stcode', errors: ['รหัสสินค้านี้มีอยู่แล้ว กรุณาใช้รหัสสินค้าอื่น'] }]);
@@ -183,7 +192,7 @@ const ItemsManage = ({ embedded = false, initialItem = {}, onSaved, onCancel, on
           <Form.Item
             label="ชื่อสินค้า"
             name="stname"
-            rules={[{ required: true, message: "โปรดกรอกข้อมูล" }]}
+            rules={[{ required: true, whitespace: true, message: "โปรดกรอกชื่อสินค้า" }]}
           >
             <Input placeholder="กรอกชื่อสินค้า" />
           </Form.Item>

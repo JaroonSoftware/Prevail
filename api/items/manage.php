@@ -2,6 +2,7 @@
 ob_start();
 include_once(dirname(__FILE__, 2) . "/onload.php");
 include_once(dirname(__FILE__, 2) . "/common/fnc-code.php");
+require_once __DIR__ . '/duplicate-name.php';
 
 /* ชื่อย่อย (ชื่อเรียกอื่น) ของสินค้า เพิ่มได้ไม่จำกัด เก็บในตาราง items_alias
    บันทึกแบบลบของเดิมแล้วใส่ใหม่ทั้งชุด ลำดับตามที่กรอกในหน้าจอ
@@ -48,6 +49,7 @@ function save_item_catalog_group(PDO $conn, string $stcode, $groupId): void
 $db = new DbConnect;
 $conn = $db->connect();
 $conn->beginTransaction();
+$itemWriteLock = null;
 http_response_code(400);
 try {
     $action_date = date("Y-m-d H:i:s");
@@ -61,16 +63,15 @@ try {
         if (trim((string)($unit ?? '')) === '') throw new Exception('กรุณาเลือกหน่วยสินค้า');
         $stcode = trim((string)($stcode ?? ''));
         if ($stcode === '') throw new Exception('กรุณาระบุรหัสสินค้า');
+        $itemWriteLock = lock_item_writes($conn);
         $checkCode = $conn->prepare("SELECT 1 FROM items WHERE stcode = :code LIMIT 1");
         $checkCode->execute(array('code' => $stcode));
         if ($checkCode->fetchColumn()) {
-            $conn->rollBack();
-            http_response_code(409);
-            echo json_encode(array('status' => '0', 'code' => 'DUPLICATE_ITEM_CODE',
-                'message' => 'รหัสสินค้านี้มีอยู่แล้ว กรุณาใช้รหัสสินค้าอื่น'));
-            exit;
+            throw new DuplicateItemCodeException('รหัสสินค้านี้มีอยู่แล้ว กรุณาใช้รหัสสินค้าอื่น');
         }
 
+        require_item_name_confirmation(item_name_duplicates($conn, (string)($stname ?? '')),
+            $_POST['confirmed_duplicate_codes'] ?? []);
 
         // var_dump($_POST);
 
@@ -139,6 +140,9 @@ try {
         extract($_PUT, EXTR_OVERWRITE, "_");
         /* หน่วยสินค้าบังคับกรอก (ใช้กับขนาดต่อถุง/ราคาแคตตาล็อก) */
         if (trim((string)($unit ?? '')) === '') throw new Exception('กรุณาเลือกหน่วยสินค้า');
+        $itemWriteLock = lock_item_writes($conn);
+        require_item_name_confirmation(item_name_duplicates($conn, (string)($stname ?? ''), (string)$stcode),
+            $_PUT['confirmed_duplicate_codes'] ?? []);
         // var_dump($_POST);
 
         $sql = "
@@ -227,6 +231,15 @@ try {
         http_response_code(200);
         echo json_encode(array("data" => $res,"file" => $dataFile));
     }
+} catch (DuplicateItemCodeException $e) {
+    if ($conn->inTransaction()) $conn->rollBack();
+    http_response_code(409);
+    echo json_encode(['status' => '0', 'code' => 'DUPLICATE_ITEM_CODE', 'message' => $e->getMessage()]);
+} catch (DuplicateItemNameException $e) {
+    if ($conn->inTransaction()) $conn->rollBack();
+    http_response_code(409);
+    echo json_encode(['status' => '0', 'code' => 'DUPLICATE_ITEM_NAME',
+        'message' => $e->getMessage(), 'duplicates' => $e->duplicates]);
 } catch (PDOException $e) {
     if ($conn->inTransaction()) $conn->rollBack();
     $duplicate = $_SERVER["REQUEST_METHOD"] === 'POST' && (int)($e->errorInfo[1] ?? 0) === 1062;
@@ -239,6 +252,15 @@ try {
     http_response_code(400);
     echo json_encode(array('status' => '0', 'message' => $e->getMessage()));
 } finally {
+    if ($itemWriteLock !== null) {
+        if ($conn->inTransaction()) $conn->rollBack();
+        try {
+            $conn->prepare('SELECT RELEASE_LOCK(:name)')->execute(['name' => $itemWriteLock]);
+        } catch (Throwable $e) {
+            // Closing the connection also releases its advisory locks.
+            error_log('Item write lock cleanup failed');
+        }
+    }
     $conn = null;
 }
 ob_end_flush();

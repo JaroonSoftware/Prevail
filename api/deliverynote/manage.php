@@ -3,6 +3,7 @@ ob_start();
 include_once(dirname(__FILE__, 2) . "/onload.php");
 include_once(dirname(__FILE__, 2) . "/common/fnc-code.php");
 require_once __DIR__ . "/source-line-map.php";
+require_once __DIR__ . '/cancel-with-sales.php';
 require_once dirname(__DIR__) . "/common/discount.php";
 
 $db = new DbConnect;
@@ -68,9 +69,11 @@ try {
         }
 
         /* ใบขายที่ยังไม่ยืนยัน ห้ามออกใบส่งของ */
-        $stmtSo = $conn->prepare("SELECT doc_status FROM somaster WHERE socode = :s");
+        $stmtSo = $conn->prepare("SELECT doc_status, active_status FROM somaster WHERE socode = :s FOR UPDATE");
         $stmtSo->execute(['s' => $socodeSrc]);
-        if ($stmtSo->fetchColumn() === 'รอยืนยันใบขายสินค้า') throw new PDOException("ใบขายสินค้า $socodeSrc ยังไม่ได้ยืนยัน กรุณายืนยันใบขายก่อนออกใบส่งของ");
+        $sourceOrder = $stmtSo->fetch(PDO::FETCH_ASSOC);
+        if (!$sourceOrder || $sourceOrder['active_status'] !== 'Y' || $sourceOrder['doc_status'] === 'ยกเลิก') throw new PDOException("ใบขายสินค้า $socodeSrc ถูกยกเลิกหรือไม่ได้เปิดใช้งาน ไม่สามารถออกใบส่งของได้");
+        if ($sourceOrder['doc_status'] === 'รอยืนยันใบขายสินค้า') throw new PDOException("ใบขายสินค้า $socodeSrc ยังไม่ได้ยืนยัน กรุณายืนยันใบขายก่อนออกใบส่งของ");
 
         // กันออกใบส่งของซ้ำจากใบขายสินค้าเดิม (เช็คทั้งเลข DN ใหม่ และเลข IV แบบเดิมที่ยังไม่ได้แปลง)
         $stmtChk = $conn->prepare("SELECT doc_status FROM dnmaster where dncode IN (:dncode, :socode) AND COALESCE(doc_status, '') <> 'ยกเลิก' FOR UPDATE");
@@ -354,9 +357,6 @@ try {
                 if (!$soRow) throw new Exception("ไม่พบใบขายสินค้า $so");
                 if ($soRow['cuscode'] !== $header->cuscode) throw new Exception("ใบขายสินค้า $so ไม่ใช่ของลูกค้านี้");
                 if (in_array($soRow['doc_status'], array('ยกเลิก', 'รอยืนยันใบขายสินค้า'), true)) throw new Exception("ใบขายสินค้า $so สถานะ {$soRow['doc_status']} เพิ่มรายการไม่ได้");
-                $dupChk = $conn->prepare("SELECT COUNT(*) FROM sodetail WHERE socode = :s AND stcode = :c");
-                $dupChk->execute(array('s' => $so, 'c' => $st));
-                if ((int)$dupChk->fetchColumn() > 0) throw new Exception("ใบขายสินค้า $so มีสินค้า $st อยู่แล้ว — แก้จำนวนในบรรทัดเดิมแทน หรือเลือกใบขายอื่น");
                 $itemChk->execute(array('c' => $st));
                 $item = $itemChk->fetch(PDO::FETCH_ASSOC);
                 if (!$item) throw new Exception("ไม่พบสินค้า $st หรือปิดการใช้งานอยู่");
@@ -438,53 +438,11 @@ try {
         http_response_code(200);
         echo json_encode(array("data" => array("code" => $code)));
     } else  if ($_SERVER["REQUEST_METHOD"] == "DELETE") {
-        // $code = $_DELETE["code"];
-        $code = $_GET["code"];
-
-        $strSQL = "SELECT socode FROM dndetail where dncode = :code ";
-        $stmt5 = $conn->prepare($strSQL);
-        if (!$stmt5) throw new PDOException("Insert data error => {$conn->errorInfo()}");
-
-        $stmt5->bindParam(":code", $code, PDO::PARAM_STR);
-
-            if (!$stmt5->execute()) {
-                $error = $conn->errorInfo();
-                throw new PDOException("Insert data error => $error");
-                die;
-            }            
-
-            $res = $stmt5->fetchAll(PDO::FETCH_ASSOC);
-
-            foreach ($res as $row) {
-
-                // $sql = "update somaster set doc_status = 'รอออกใบส่งของ' where socode = :code";
-                $sql = "update somaster set doc_status = '$doc_status' where socode = :code";
-                $stmt2 = $conn->prepare($sql);
-                if (!$stmt2->execute(['code' => $row['socode']])) {
-                    $error = $conn->errorInfo();
-                    throw new PDOException("Remove data error => $error");
-                }
-
-                $sql = "update sodetail set delamount = 0 where socode = :code";
-                $stmt2 = $conn->prepare($sql);
-                if (!$stmt2->execute(['code' => $row['socode']])) {
-                    $error = $conn->errorInfo();
-                    throw new PDOException("Remove data error => $error");
-                }
-
-            }
-       
-        
-        $sql = "update dnmaster set doc_status = 'ยกเลิก', updated_date = CURRENT_TIMESTAMP(), updated_by = " . (int)($action_user ?? 0) . " where dncode = :code";
-        $stmt = $conn->prepare($sql); 
-        if (!$stmt->execute([ 'code' => $code ])){
-            $error = $conn->errorInfo();
-            throw new PDOException("Remove data error => $error");
-        }       
-
+        lock_document_numbers($conn);
+        $cancelledOrders = cancel_delivery_with_sales($conn, (string)($_GET["code"] ?? ''), (int)$action_user);
         $conn->commit();
         http_response_code(200);
-        echo json_encode(array("status"=> 1));
+        echo json_encode(array("status" => 1, "cancelled_sales_orders" => $cancelledOrders));
     } else  if ($_SERVER["REQUEST_METHOD"] == "GET") {
         $code = $_GET["code"];
         $sql = "SELECT * ,a.remark,co.county_name,a.doc_status, a.issue_status,a.created_date, a.updated_date,

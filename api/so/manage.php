@@ -359,9 +359,19 @@ try {
         }
         $detail = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+        // Keep canceled DNs in the history; EXISTS avoids repeating a DN for each item.
+        $dnSql = "SELECT m.dncode, m.dndate, m.doc_status, m.issue_status
+            FROM dnmaster m
+            WHERE m.dncode = :legacy_code
+               OR EXISTS (SELECT 1 FROM dndetail d WHERE d.dncode = m.dncode AND d.socode = :socode)
+            ORDER BY m.dndate DESC, m.dncode DESC";
+        $dnStmt = $conn->prepare($dnSql);
+        $dnStmt->execute(['legacy_code' => $code, 'socode' => $code]);
+        $deliveryNotes = $dnStmt->fetchAll(PDO::FETCH_ASSOC);
+
         $conn->commit();
         http_response_code(200);
-        echo json_encode(array('status' => 1, 'data' => array("header" => $header, "detail" => $detail)));
+        echo json_encode(array('status' => 1, 'data' => array("header" => $header, "detail" => $detail, "delivery_notes" => $deliveryNotes)));
     }
 } catch (PDOException $e) {
     $conn->rollback();
