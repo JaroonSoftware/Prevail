@@ -64,8 +64,7 @@ try {
             throw new AiUserException('ไฟล์ใหญ่เกินที่เซิร์ฟเวอร์รับได้ (upload_max_filesize ใน php.ini)');
         }
         if ($f['error'] !== UPLOAD_ERR_OK) throw new AiUserException('อัปโหลดไฟล์ไม่สำเร็จ (รหัส ' . (int)$f['error'] . ')');
-        $maxBytes = (float)ai_cfg('AI_MAX_UPLOAD_MB', 10) * 1024 * 1024;
-        if ($f['size'] > $maxBytes) throw new AiUserException('ไฟล์ใหญ่เกิน ' . ai_cfg('AI_MAX_UPLOAD_MB', 10) . ' MB');
+        if ($f['size'] > 300 * 1024 * 1024) throw new AiUserException('ไฟล์ PO ต้องมีขนาดไม่เกิน 300 MB ต่อไฟล์');
 
         $mime = ai_detect_mime($f['tmp_name']);
         if ($mime === 'image/heic') throw new AiUserException('ไฟล์ HEIC จาก iPhone ยังไม่รองรับ — ส่งเป็น JPG/PNG หรือ PDF');

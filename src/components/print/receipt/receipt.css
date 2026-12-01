@@ -84,6 +84,8 @@
 
   .repv-pages {
     ---color--1 : #508ecc;
+    --receipt-text-size: 19px;
+    font-size: var(--receipt-text-size);
     position: relative;
     width: 21cm;
     min-height: 29.7cm;
@@ -224,7 +226,7 @@
 
   .repv-pages [class^="ant-table"], .repv-pages [class*=" ant-table"] {
     font-family: inherit;
-    font-size: 14px;
+    font-size: var(--receipt-text-size);
     box-sizing: border-box;
   }
   .repv-pages .ant-table-wrapper .ant-table {
@@ -237,7 +239,7 @@
     border-left: 1px solid;
     border-bottom: 1px solid;
     border-top: 1px solid;
-    font-size: 15px;
+    font-size: var(--receipt-text-size);
   }
 
   .repv-pages .ant-table-wrapper .ant-table-thead>tr>th:nth-child(2){
@@ -253,7 +255,7 @@
     transition: none;
     border-bottom: 0px solid #f0f0f0;
     white-space: break-spaces;
-    font-size: 11px;
+    font-size: var(--receipt-text-size);
     vertical-align: top;
   }
   .repv-pages .ant-table-wrapper .ant-table-tbody tr:last-child td {
@@ -346,12 +348,12 @@
 }
 
 .repv-pages .tx-title {
-  font-size: 14px;
+  font-size: calc(var(--receipt-text-size) * 1.12);
   font-family: inherit;
 }
 
 .repv-pages .tx-info {
-  font-size: 12px;
+  font-size: var(--receipt-text-size);
   font-family: inherit;
 }
 
@@ -361,11 +363,6 @@
   font-family: inherit;
 }
 
-.repv-pages .ant-table-wrapper .ant-table-tbody >tr >td {
-  transition: none;
-  border-bottom: 0px solid #f0f0f0;
-  white-space: break-spaces;
-  font-size: 11px;
-  vertical-align: top;
-  max-height: 10px;
+.repv-pages .ant-table-summary .ant-row {
+  font-size: var(--receipt-text-size);
 }

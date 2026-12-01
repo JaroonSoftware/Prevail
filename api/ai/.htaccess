@@ -1,4 +1,13 @@
 # ไฟล์ค่าตั้ง (มี API key) ห้ามเปิดผ่านเว็บ
+<Files "so-import.php">
+    <IfModule php_module>
+        php_value upload_max_filesize 300M
+        php_value post_max_size 305M
+    </IfModule>
+</Files>
+<Files ".user.ini">
+    Require all denied
+</Files>
 <FilesMatch "(?i)^(?:\.env|env\.ai)">
     Require all denied
 </FilesMatch>

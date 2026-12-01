@@ -82,21 +82,21 @@ function ReceiptPrintPreview() {
         >
           ใบเสร็จรับเงิน
         </Typography.Text>
-        <Typography.Text className="tx-title " strong style={{ fontSize: 16 }}>
+        <Typography.Text className="tx-title" strong>
           บริษัท พรีเวล อินเตอร์เนชั่นแนล ฟู้ด จำกัด
         </Typography.Text>
-        <Typography.Text className="tx-info" style={{ fontSize: 14 }}>
+        <Typography.Text className="tx-info">
           60/3 ถ.กระ ต.ตลาดใหญ่ อ.เมือง จ.ภูเก็ต 83000
         </Typography.Text>
-        <Typography.Text className="tx-info" style={{ fontSize: 14 }}>
+        <Typography.Text className="tx-info">
           โทร. 076-641117 แฟกซ์ : 076-214347
         </Typography.Text>
-        <Typography.Text className="tx-info" style={{ fontSize: 14 }}>
+        <Typography.Text className="tx-info">
           เลขประจำตัวผู้เสียภาษี : 0833556001953
         </Typography.Text>
         <Typography.Text
           className="tx-info"
-          style={{ fontSize: 14, paddingTop: "20px", marginLeft: "100px" }}
+          style={{ paddingTop: "20px", marginLeft: "100px" }}
         >
           วันที่ {dayjs(hData?.redate).format("DD/MM/YYYY")}
         </Typography.Text>
@@ -110,7 +110,7 @@ function ReceiptPrintPreview() {
       <div className="print-title">
         <Flex className="flex ps-3 grow-0" style={{ width: "60%" }}>
           <Flex vertical>
-            <Typography.Text className="tx-info" style={{ fontSize: "15px" }}>
+            <Typography.Text className="tx-info">
               ได้รับเงินจาก ( Recived form ) :
               <span style={{ paddingLeft: 22 }}>
                 {hData?.cuscode} {hData?.prename} {hData?.cusname}
@@ -148,7 +148,7 @@ function ReceiptPrintPreview() {
             >
               <Typography.Text
                 className="tx-info "
-                style={{ fontSize: 18, marginLeft: 10, marginTop: 4 }}
+                style={{ marginLeft: 10, marginTop: 4 }}
                 strong
               >
                 ({thaiBahtText(hData?.total_price || 0, 2, 2)}).
@@ -166,7 +166,7 @@ function ReceiptPrintPreview() {
             >
               <Typography.Text
                 className="tx-info "
-                style={{ fontSize: 18, marginLeft: 10, marginTop: 4 }}
+                style={{ marginLeft: 10, marginTop: 4 }}
                 strong
               >
                 {hData?.total_price}
@@ -174,73 +174,77 @@ function ReceiptPrintPreview() {
             </Flex>
           </Table.Summary.Cell>
         </Table.Summary.Row>
-        <Row style={{ paddingTop: 50, paddingLeft: 50 }}>
-          <Col className="!align-top" style={{ height: 20, width: 40 }}>
-            <Flex
-              style={{
-                borderTop: "1px solid",
-                borderLeft: "1px solid",
-                borderRight: "1px solid",
-                borderBottom: "1px solid",
-              }}
-            >
-              <Typography.Text
-                className="tx-info "
-                style={{ fontSize: 18, marginLeft: 10, marginTop: 4 }}
-                strong
+        <Table.Summary.Row>
+          <Table.Summary.Cell colSpan={2}>
+            <Row style={{ paddingTop: 50, paddingLeft: 50 }}>
+              <Col className="!align-top" style={{ height: 20, width: 40 }}>
+                <Flex
+                  style={{
+                    borderTop: "1px solid",
+                    borderLeft: "1px solid",
+                    borderRight: "1px solid",
+                    borderBottom: "1px solid",
+                  }}
+                >
+                  <Typography.Text
+                    className="tx-info "
+                    style={{ marginLeft: 10, marginTop: 4 }}
+                    strong
+                  >
+                    <br></br>
+                  </Typography.Text>
+                </Flex>
+              </Col>
+              <Col
+                className="!align-top"
+                style={{ paddingLeft: 15, paddingTop: 5 }}
               >
-                <br></br>
-              </Typography.Text>
-            </Flex>
-          </Col>
-          <Col
-            className="!align-top"
-            style={{ height: 20, width: 40, paddingLeft: 15, paddingTop: 5 }}
-          >
-            เงินสด
-          </Col>
-          
-          <Col style={{ height: 20, width: 40 ,marginLeft: 40}}>
-            <Flex
-              style={{
-                borderTop: "1px solid",
-                borderLeft: "1px solid",
-                borderRight: "1px solid",
-                borderBottom: "1px solid",
-              }}
-            >
-              <Typography.Text
-                className="tx-info "
-                style={{ fontSize: 18, marginLeft: 10, marginTop: 4 }}
-                strong
+                เงินสด
+              </Col>
+
+              <Col style={{ height: 20, width: 40 ,marginLeft: 40}}>
+                <Flex
+                  style={{
+                    borderTop: "1px solid",
+                    borderLeft: "1px solid",
+                    borderRight: "1px solid",
+                    borderBottom: "1px solid",
+                  }}
+                >
+                  <Typography.Text
+                    className="tx-info "
+                    style={{ marginLeft: 10, marginTop: 4 }}
+                    strong
+                  >
+                    <br></br>
+                  </Typography.Text>
+                </Flex>
+              </Col>
+              <Col
+                style={{ paddingLeft: 15, paddingTop: 5 }}
               >
-                <br></br>
-              </Typography.Text>
-            </Flex>
-          </Col>
-          <Col
-            style={{ height: 20, paddingLeft: 15, paddingTop: 5 }}
-          >
-            เลขที่เช็ค : ............. ธนาคาร : ..............
-          </Col>
-        </Row>
-        <Row style={{ paddingTop: 50, paddingLeft: 50 }}>
-          
-          <Col
-            style={{ height: 20, paddingLeft: 200, paddingTop: 5 }}
-          >
-         เช็คลงวันที่ : ........................................
-          </Col>
-        </Row>
-        <Row style={{ paddingTop: 50, paddingLeft: 50 }}>
-          
-          <Col
-            style={{ height: 20, paddingLeft: 320, paddingTop: 30 }}
-          >
-          .............................................<br></br>
-          ผู้รับเงิน / Cash Collector
-          </Col>
-        </Row>
+                เลขที่เช็ค : ............. ธนาคาร : ..............
+              </Col>
+            </Row>
+            <Row style={{ paddingTop: 50, paddingLeft: 50 }}>
+
+              <Col
+                style={{ paddingLeft: 200, paddingTop: 5 }}
+              >
+                เช็คลงวันที่ : ........................................
+              </Col>
+            </Row>
+            <Row style={{ paddingTop: 50, paddingLeft: 50 }}>
+
+              <Col
+                style={{ paddingLeft: 320, paddingTop: 30 }}
+              >
+                .............................................<br></br>
+                ผู้รับเงิน / Cash Collector
+              </Col>
+            </Row>
+          </Table.Summary.Cell>
+        </Table.Summary.Row>
       </>
     );
   };
@@ -288,7 +292,7 @@ function ReceiptPrintPreview() {
   return (
     <>
       {/* <Spin spinning={loading} indicator={<LoadingOutlined style={{ fontSize: 24, }} spin />} fullscreen /> */}
-      <div className="page-show" id="quo">
+      <div className="page-show" id="repv">
         {loading && <Spin fullscreen indicator={<LoadingOutlined />} />}
         <div className="title-preview">
           <Button

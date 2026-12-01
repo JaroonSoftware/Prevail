@@ -110,17 +110,54 @@ final class ClaudeClient
 
     private function send(array $payload): array
     {
-        $headers = array();
-        $ch = curl_init($this->endpoint);
-        $opts = array(
+        return $this->request($this->endpoint, [
             CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        ], ['content-type: application/json']);
+    }
+
+    private function filesEndpoint(): string
+    {
+        if (!preg_match('~/messages/?$~', $this->endpoint)) {
+            throw new AiUserException('ปลายทาง AI ที่ตั้งค่าไว้ไม่รองรับการอัปโหลด PDF ขนาดใหญ่');
+        }
+        return preg_replace('~/messages/?$~', '/files', $this->endpoint);
+    }
+
+    public function uploadPdf(string $path): string
+    {
+        $res = $this->request($this->filesEndpoint(), [
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => ['file' => new CURLFile($path, 'application/pdf', 'purchase-order.pdf'),
+                'expires_in_seconds' => '3600'],
+        ]);
+        if ($res['status'] < 200 || $res['status'] >= 300 || empty($res['body']['id'])) {
+            throw new AiUserException('ส่ง PDF ขนาดใหญ่ให้ AI ไม่สำเร็จ: ' . ($res['body']['error']['message'] ?? ('HTTP ' . $res['status'])));
+        }
+        return $res['body']['id'];
+    }
+
+    public function deleteUploadedFile(string $fileId): void
+    {
+        try {
+            $res = $this->request($this->filesEndpoint() . '/' . rawurlencode($fileId), [CURLOPT_CUSTOMREQUEST => 'DELETE']);
+            if ($res['status'] >= 300 && $res['status'] !== 404) error_log('[ai/po] Temporary PDF cleanup HTTP ' . $res['status']);
+        } catch (Throwable $e) {
+            // Expiration also covers interrupted requests. Keep the original read result.
+            error_log('[ai/po] Temporary PDF cleanup failed');
+        }
+    }
+
+    private function request(string $url, array $options, array $extraHeaders = []): array
+    {
+        $headers = array();
+        $ch = curl_init($url);
+        $opts = $options + array(
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_HTTPHEADER => array(
-                'content-type: application/json',
+            CURLOPT_HTTPHEADER => array_merge($extraHeaders, array(
                 'x-api-key: ' . $this->apiKey,
                 'anthropic-version: ' . self::VERSION,
-            ),
-            CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            )),
             CURLOPT_CONNECTTIMEOUT => 15,
             CURLOPT_TIMEOUT => $this->timeout,
             CURLOPT_HEADERFUNCTION => function ($ch, $line) use (&$headers) {

@@ -50,8 +50,8 @@
     border: 1px solid;
   }
 
-  .page-break {
-    page-break-before: always; 
+  .bl-pages + .bl-pages {
+    break-before: page;
   }
 }
  
@@ -93,13 +93,16 @@
   }
 
   /* Visual separator between pages on screen */
-  .page-break {
-    border-top: 2px dashed #ccc;
-    margin: 16px 0;
+  @media screen {
+    .bl-pages + .bl-pages {
+      border-top: 2px dashed #ccc;
+      margin-top: 16px;
+    }
   }
 
   .bl-pages {
     ---color--1 : #508ecc;
+    --bl-text-size: 19px;
     position: relative;
     width: 11in;
     min-height: 15in;
@@ -240,7 +243,7 @@
 
   .bl-pages [class^="ant-table"], .bl-pages [class*=" ant-table"] {
     font-family: inherit;
-    font-size: 14px;
+    font-size: var(--bl-text-size);
     box-sizing: border-box;
   }
   .bl-pages .ant-table-wrapper .ant-table {
@@ -253,7 +256,7 @@
     border-left: 1px solid;
     border-bottom: 1px solid;
     border-top: 1px solid;
-    font-size: 11px;
+    font-size: var(--bl-text-size);
   }
 
   .bl-pages .ant-table-wrapper .ant-table-thead>tr>th:nth-child(5){
@@ -269,7 +272,7 @@
     transition: none;
     border-bottom: 0px solid #f0f0f0;
     white-space: break-spaces;
-    font-size: 11px;
+    font-size: var(--bl-text-size);
     vertical-align: top;
   }
  
@@ -360,13 +363,30 @@
 }
 
 .bl-pages .tx-title {
-  font-size: 14px;
+  font-size: calc(var(--bl-text-size) * 1.12);
   font-family: inherit;
 }
 
 .bl-pages .tx-info {
-  font-size: 12px;
+  font-size: var(--bl-text-size);
   font-family: inherit;
+}
+
+.bl-pages .bl-signature {
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid;
+}
+
+.bl-pages .bl-signature-line {
+  flex: 1;
+  max-width: 22em;
+  border-bottom: 1px solid;
+}
+
+.bl-pages .bl-printed {
+  font-size: 0.88em;
 }
 
 .bl-pages .tx-sub {
@@ -380,18 +400,8 @@
  
 }
 
-.bl-pages .ant-table-wrapper .ant-table-tbody >tr >td {
-  transition: none;
-  border-bottom: 0px solid #f0f0f0;
-  white-space: break-spaces;
-  font-size: 11px;
-  vertical-align: top;
-
-  max-height: 10px;
-}
-
 .bl-pages .ant-table-wrapper .ant-table-container table>tbody>tr:not(:last-child) >td {
-  height: 20px;
+  height: 28px;
   
 }
 

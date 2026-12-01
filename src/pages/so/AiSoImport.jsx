@@ -136,11 +136,12 @@ function AiSoImport() {
         <Upload.Dragger multiple showUploadList={false} beforeUpload={(f) => {
           const ok = /\.(pdf|jpe?g|png|webp)$/i.test(f.name || "") || /^(application\/pdf|image\/)/.test(f.type || "");
           if (!ok) { message.warning(`${f.name}: รองรับเฉพาะ PDF หรือรูป JPG/PNG/WEBP`); return false; }
+          if (f.size > 300 * 1024 * 1024) { message.warning(`${f.name}: ไฟล์ PO ต้องมีขนาดไม่เกิน 300 MB ต่อไฟล์`); return false; }
           return handleFile(f);
         }}>
           <p className="ant-upload-drag-icon"><InboxOutlined /></p>
           <p className="ant-upload-text">คลิกหรือลากไฟล์ PO มาวางที่นี่ (เลือกได้หลายไฟล์)</p>
-          <p className="ant-upload-hint">PDF หลายหน้าอาจใช้เวลาอ่าน 1-3 นาที</p>
+          <p className="ant-upload-hint">สูงสุด 300 MB ต่อไฟล์ · PDF หลายหน้าอาจใช้เวลาอ่าน 1-3 นาที</p>
         </Upload.Dragger>
 
         {(pendingJobs.length > 0 || activeJobs.length > 0) && (

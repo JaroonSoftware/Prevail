@@ -28,16 +28,31 @@ final class PoReader
 
     public function read(string $path, string $mime): array
     {
+        $isPdf = $mime === 'application/pdf';
+        // Large PDFs would exceed the Messages request limit after base64 encoding.
+        if ($isPdf && filesize($path) > 23 * 1024 * 1024) {
+            $pages = self::largePdfPageCount($path);
+            $fileId = $this->client->uploadPdf($path);
+            try {
+                return $this->readPages(['type' => 'document', 'source' => ['type' => 'file', 'file_id' => $fileId],
+                    'cache_control' => ['type' => 'ephemeral']], $pages, true);
+            } finally {
+                $this->client->deleteUploadedFile($fileId);
+            }
+        }
         $bytes = file_get_contents($path);
         if ($bytes === false) throw new RuntimeException('อ่านไฟล์ที่อัปโหลดไม่ได้');
-
-        $isPdf = $mime === 'application/pdf';
+        $pages = $isPdf ? self::pdfPageCount($bytes) : 1;
         /* cache_control: แบ่งอ่านหลายรอบ ส่งไฟล์เดิมซ้ำ ให้ API จำไฟล์ไว้ รอบถัดไปคิดค่า input ถูกลงมาก */
         $fileBlock = $isPdf
             ? array('type' => 'document', 'source' => array('type' => 'base64', 'media_type' => 'application/pdf', 'data' => base64_encode($bytes)), 'cache_control' => array('type' => 'ephemeral'))
             : array('type' => 'image', 'source' => array('type' => 'base64', 'media_type' => $mime, 'data' => base64_encode($bytes)));
 
-        $pages = $isPdf ? self::pdfPageCount($bytes) : 1;
+        return $this->readPages($fileBlock, $pages, $isPdf);
+    }
+
+    private function readPages(array $fileBlock, int $pages, bool $isPdf): array
+    {
         $ranges = array();
         if ($pages <= self::PAGES_PER_CALL) {
             $ranges[] = null; // อ่านทั้งไฟล์ครั้งเดียว
@@ -117,6 +132,35 @@ final class PoReader
         $n = preg_match_all('/\/Type\s*\/Page(?!s)\b/', $bytes);
         if (!$n && preg_match_all('/\/Count\s+(\d+)/', $bytes, $m)) $n = max(array_map('intval', $m[1]));
         return max(1, (int)$n);
+    }
+
+    // Use the same page markers on large files without holding the entire PDF in PHP memory.
+    private static function largePdfPageCount(string $path): int
+    {
+        $stream = fopen($path, 'rb');
+        if (!$stream) throw new RuntimeException('อ่านไฟล์ที่อัปโหลดไม่ได้');
+        $pages = 0;
+        $treeCount = 0;
+        $tail = '';
+        try {
+            while (!feof($stream)) {
+                $chunk = fread($stream, 1024 * 1024);
+                if ($chunk === false) throw new RuntimeException('อ่านไฟล์ที่อัปโหลดไม่ได้');
+                $window = $tail . $chunk;
+                // Count each marker by its starting offset, allowing lookahead across reads.
+                $cut = feof($stream) ? strlen($window) : max(0, strlen($window) - 128);
+                preg_match_all('~/Type\s*/Page\b|/Count\s+(\d+)~', $window, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+                foreach ($matches as $match) {
+                    if ($match[0][1] >= $cut) break;
+                    if (isset($match[1])) $treeCount = max($treeCount, (int)$match[1][0]);
+                    else ++$pages;
+                }
+                $tail = substr($window, $cut);
+            }
+        } finally {
+            fclose($stream);
+        }
+        return max(1, $pages ?: $treeCount);
     }
 
     /** รวมผลหลายช่วงหน้า: order เดียวกัน (PO + จุดส่ง + วันส่ง) ต่อรายการกัน */

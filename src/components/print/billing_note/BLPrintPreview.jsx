@@ -15,11 +15,7 @@ import { Spin } from "antd";
 import BillingNoteService from "../../../service/BillingNote.Service";
 
 const blservice = BillingNoteService();
-/* เดิม 34 แถว = เต็มหน้า A4 ตอนนี้กระดาษสูง 15 นิ้ว (ดู bl.css)
-   พื้นที่แถวเพิ่มราว 1.4 เท่า จึงได้ราว 47 แถว ตั้ง 44 เผื่อไว้
-   สำคัญ: กล่องหน้าใช้ overflow:hidden ถ้าตั้งเกินที่ใส่ได้จริง
-   แถวท้ายๆ จะถูกตัดหายเงียบๆ ไม่ได้ขึ้นหน้าใหม่ ตั้งน้อยไว้ปลอดภัยกว่า */
-const ROWS_PER_PAGE = 44;
+const ROWS_PER_PAGE = 25;
 
 function BLPrintPreview() {
   const { code } = useParams();
@@ -94,13 +90,13 @@ function BLPrintPreview() {
       <div className="print-title flex pb-2">
         <div className="flex ps-3 grow-0" style={{ width: "80%" }}>
           <Flex className="mb-1.5" vertical>
-            <Typography.Text className="tx-title min-w-80 weight600" strong style={{ fontSize: 24 }}>
+            <Typography.Text className="tx-title min-w-80 weight600" strong>
               บริษัท พรีเวล อินเตอร์เนชั่นแนล ฟู้ด จำกัด
             </Typography.Text>
-            <Typography.Text className="tx-info" style={{ fontSize: 15 }}>
+            <Typography.Text className="tx-info">
               60/3 ถ.กระ ต.ตลาดใหญ่ อ.เมือง จ.ภูเก็ต 83000
             </Typography.Text>
-            <Typography.Text className="tx-info" style={{ fontSize: 15 }}>
+            <Typography.Text className="tx-info">
               TEL: 076 641 117, 098 192 9391
             </Typography.Text>
           </Flex>
@@ -109,7 +105,7 @@ function BLPrintPreview() {
           <Flex className="mb-1.5" vertical style={{ paddingLeft: 0 }}>
             <Typography.Text
               className="tx-title min-w-48"
-              style={{ textAlign: "right", fontSize: 17 }}
+              style={{ textAlign: "right" }}
               strong
             >
               ใบวางบิล
@@ -131,13 +127,13 @@ function BLPrintPreview() {
             <Typography.Text className="tx-info">
               <span>{hData?.prename} {hData?.cusname}</span>
             </Typography.Text>
-            <Typography.Text className="tx-info" style={{ height: 21 }}>
+            <Typography.Text className="tx-info">
               <span>{hData?.address}</span>
             </Typography.Text>
             <Typography.Text className="tx-info">
               <span><br /></span>
             </Typography.Text>
-            <Typography.Text className="tx-info" style={{ height: 21 }}>
+            <Typography.Text className="tx-info">
               หมายเหตุ<span style={{ paddingLeft: 20 }}>{hData?.remark}</span>
             </Typography.Text>
           </Flex>
@@ -148,11 +144,11 @@ function BLPrintPreview() {
               เลขที่ใบวางบิล<span style={{ paddingLeft: 22 }}>{hData?.blcode}</span>
             </Typography.Text>
             <Typography.Text className="tx-info"><br /></Typography.Text>
-            <Typography.Text className="tx-info" style={{ height: 21 }}>
+            <Typography.Text className="tx-info">
               วันที่<span style={{ paddingLeft: 70 }}>{dayjs(hData?.ivdate).format("DD/MM/YYYY")}</span>
             </Typography.Text>
             <Typography.Text className="tx-info"><br /></Typography.Text>
-            <Typography.Text className="tx-info" style={{ height: 21 }}>
+            <Typography.Text className="tx-info">
               เงื่อนไขการชำระเงิน<span style={{ paddingLeft: 20 }}>{hData?.payment}</span>
             </Typography.Text>
           </Flex>
@@ -166,7 +162,7 @@ function BLPrintPreview() {
       <Table.Summary.Row>
         <Table.Summary.Cell colSpan={3} className="!align-top !ps-0 !pe-0" style={{ height: 20 }}>
           <Flex style={{ borderTop: "1px solid", borderLeft: "1px solid" }}>
-            <Typography.Text className="tx-info" style={{ fontSize: 18, marginLeft: 10 }} strong>
+            <Typography.Text className="tx-info" style={{ marginLeft: 10 }} strong>
               ({thaiBahtText(hData?.total_price || 0, 2, 2)}).
             </Typography.Text>
           </Flex>
@@ -175,7 +171,7 @@ function BLPrintPreview() {
           <Flex style={{ borderTop: "1px solid", justifyContent: "flex-end" }}>
             <Typography.Text
               className="tx-info"
-              style={{ fontSize: 15, marginRight: 10, marginTop: 4, textAlign: "right", width: "100%" }}
+              style={{ marginRight: 10, marginTop: 4, textAlign: "right", width: "100%" }}
               strong
             >
               รวมเงินทั้งสิ้น
@@ -186,7 +182,7 @@ function BLPrintPreview() {
           <Flex style={{ borderTop: "1px solid", borderLeft: "1px solid", borderRight: "1px solid", justifyContent: "flex-end" }}>
             <Typography.Text
               className="tx-info"
-              style={{ fontSize: 15, marginRight: 10, marginTop: 4, textAlign: "right", width: "100%" }}
+              style={{ marginRight: 10, marginTop: 4, textAlign: "right", width: "100%" }}
               strong
             >
               {hData?.total_price}
@@ -195,24 +191,19 @@ function BLPrintPreview() {
         </Table.Summary.Cell>
       </Table.Summary.Row>
       <Table.Summary.Row>
-        <Table.Summary.Cell colSpan={8} className="!align-top !ps-0 !pe-0">
-          <Flex style={{ border: "1px solid", padding: 3, height: 70 }}>
-            <Typography.Text className="tx-info" style={{ fontSize: 15, paddingLeft: 5, lineHeight: "1em", paddingTop: 7 }}>
-              <p>
-                ชื่อผู้รับวางบิล
-                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;__________________________________
-                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ในนาม บริษัท พรีเวล อินเตอร์เนชั่นแนล ฟู้ด จำกัด
-              </p>
-              <p>
-                พิมพ์โดย
-                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-                วันที่ {dayjs(hData?.ivdate).format("DD/MM/YYYY  HH:mm:ss")}
-                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; บันทึกโดย {userInfo?.firstname} {userInfo?.lastname}
-              </p>
-            </Typography.Text>
-          </Flex>
+        <Table.Summary.Cell colSpan={5} className="!align-top !ps-0 !pe-0">
+          <div className="tx-info bl-signature">
+            <Flex align="baseline" gap={12}>
+              <span>ชื่อผู้รับวางบิล</span>
+              <span className="bl-signature-line" />
+              <span>ในนาม บริษัท พรีเวล อินเตอร์เนชั่นแนล ฟู้ด จำกัด</span>
+            </Flex>
+            <Flex className="bl-printed" justify="space-between" gap={12}>
+              <span>พิมพ์โดย</span>
+              <span>วันที่ {dayjs(hData?.ivdate).format("DD/MM/YYYY  HH:mm:ss")}</span>
+              <span>บันทึกโดย {userInfo?.firstname} {userInfo?.lastname}</span>
+            </Flex>
+          </div>
         </Table.Summary.Cell>
       </Table.Summary.Row>
     </>
@@ -236,31 +227,28 @@ function BLPrintPreview() {
             {pageChunks.map((rows, idx) => {
               const isLast = idx === pageChunks.length - 1;
               return (
-                <React.Fragment key={idx}>
-                  <div className="bl-pages flex flex-col">
-                    <div className="print-content">
-                      <ContentHead />
-                      <ContentHead2 />
-                      <Table
-                        size="small"
-                        dataSource={rows}
-                        columns={column}
-                        pagination={false}
-                        rowKey={(r, i) => `${r.socode}-${i}`}
-                        bordered={false}
-                        locale={{ emptyText: <span>ไม่มีข้อมูล</span> }}
-                        onRow={() => ({ className: "r-sub" })}
-                        summary={isLast ? ReceiptSummary : undefined}
-                      />
-                      {!isLast && (
-                        <div style={{ textAlign: "right", paddingTop: 4, fontSize: 11, color: "#555" }}>
-                          (มีต่อหน้าถัดไป)
-                        </div>
-                      )}
-                    </div>
+                <div className="bl-pages flex flex-col" key={idx}>
+                  <div className="print-content">
+                    <ContentHead />
+                    <ContentHead2 />
+                    <Table
+                      size="small"
+                      dataSource={rows}
+                      columns={column}
+                      pagination={false}
+                      rowKey={(r, i) => `${r.socode}-${i}`}
+                      bordered={false}
+                      locale={{ emptyText: <span>ไม่มีข้อมูล</span> }}
+                      onRow={() => ({ className: "r-sub" })}
+                      summary={isLast ? ReceiptSummary : undefined}
+                    />
+                    {!isLast && (
+                      <div className="tx-info" style={{ textAlign: "right", paddingTop: 4, color: "#555" }}>
+                        (มีต่อหน้าถัดไป)
+                      </div>
+                    )}
                   </div>
-                  {!isLast && <div className="page-break" />}
-                </React.Fragment>
+                </div>
               );
             })}
           </div>
