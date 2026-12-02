@@ -10,8 +10,7 @@
   font-family: Tahoma, sans-serif !important;
 }
 
-/* Data stays regular on every page, including totals and text rendered by
-   Ant Design as <strong>. Remove artificial outlines as well as bold weight. */
+/* Keep regular text metrics for alignment on preprinted forms. */
 :is(.dnpv-pages, .dnf, .bl-pages, .repv-pages, .quopv-pages,
     .rec-pages, .del-pages, .catalog-print-document, .dry-horizontal-paper,
     .dry-report-paper, .history-paper, #quo, #rec),
@@ -19,7 +18,7 @@
     .rec-pages, .del-pages, .catalog-print-document, .dry-horizontal-paper,
     .dry-report-paper, .history-paper, #quo, #rec) * {
   font-weight: 400 !important;
-  -webkit-text-stroke: 0 !important;
+  -webkit-text-stroke: var(--prevail-print-stroke, 0px) currentColor !important;
   -webkit-font-smoothing: auto;
 }
 
@@ -38,4 +37,17 @@
       .dry-report-company, .dry-report-title, .cp-group, .cp-brand > strong,
       .history-headline > strong, thead th) * {
   font-weight: 700 !important;
+}
+
+@media print {
+  body {
+    --prevail-print-stroke: 0.25px;
+    color: #000;
+    -webkit-text-stroke-width: var(--prevail-print-stroke);
+  }
+
+  svg {
+    --prevail-print-stroke: 0px;
+    -webkit-text-stroke-width: 0;
+  }
 }

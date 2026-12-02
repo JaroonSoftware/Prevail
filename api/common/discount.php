@@ -70,10 +70,16 @@ function dn_apply_discount(PDO $conn, string $dncode): void
 /** ส่วนลดของใบวางบิล = ผลรวมส่วนลดของใบส่งของในบิล (เรียกหลังบันทึก bl_detail) */
 function bill_apply_discount(PDO $conn, string $blcode): void
 {
-    if (!so_discount_ready($conn)) return;
-    $st = $conn->prepare("SELECT COALESCE(SUM(m.discount), 0) FROM dnmaster m
-        WHERE m.dncode IN (SELECT DISTINCT dncode FROM bl_detail WHERE blcode = :b)");
-    $st->execute(array('b' => $blcode));
-    $conn->prepare("UPDATE bl_master SET discount = :x WHERE blcode = :b")
-         ->execute(array('x' => round((float)$st->fetchColumn(), 2), 'b' => $blcode));
+    if (so_discount_ready($conn)) {
+        $st = $conn->prepare("UPDATE bl_master SET discount = (
+            SELECT COALESCE(SUM(m.discount), 0) FROM dnmaster m
+            WHERE m.dncode IN (SELECT DISTINCT dncode FROM bl_detail WHERE blcode = :detail)
+        ) WHERE blcode = :bill");
+        $st->execute(array('detail' => $blcode, 'bill' => $blcode));
+    }
+    $st = $conn->prepare("UPDATE bl_master b CROSS JOIN (
+        SELECT ROUND(COALESCE(SUM(qty * price), 0), 3) AS total FROM bl_detail WHERE blcode = :detail
+    ) amounts SET b.total_price = amounts.total, b.grand_total_price = amounts.total - b.discount
+    WHERE b.blcode = :bill");
+    $st->execute(array('detail' => $blcode, 'bill' => $blcode));
 }

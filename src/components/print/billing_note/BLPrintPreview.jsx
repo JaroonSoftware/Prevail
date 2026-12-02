@@ -13,9 +13,24 @@ import { PiPrinterFill } from "react-icons/pi";
 import { LoadingOutlined } from "@ant-design/icons";
 import { Spin } from "antd";
 import BillingNoteService from "../../../service/BillingNote.Service";
+import { formatBillingNumber } from "../../../utils/billingNumber";
 
 const blservice = BillingNoteService();
 const ROWS_PER_PAGE = 25;
+
+function billingAmountInWords(amount) {
+  const formatted = formatBillingNumber(amount);
+  if (formatted === "–") return formatted;
+  const prefix = formatted.startsWith("-") ? "ลบ" : "";
+  const decimal = formatted.replace(/[-,]/g, "");
+  const [baht, fraction] = decimal.split(".");
+  if (fraction.endsWith("0")) return prefix + (thaiBahtText(decimal) || "ศูนย์บาทถ้วน");
+
+  // A thousandth of a baht cannot be expressed as a whole number of satang.
+  const digits = ["ศูนย์", "หนึ่ง", "สอง", "สาม", "สี่", "ห้า", "หก", "เจ็ด", "แปด", "เก้า"];
+  const whole = thaiBahtText(baht).replace(/บาทถ้วน$/, "") || digits[0];
+  return prefix + whole + "จุด" + Array.from(fraction, digit => digits[digit]).join("") + "บาท";
+}
 
 function BLPrintPreview() {
   const { code } = useParams();
@@ -163,7 +178,7 @@ function BLPrintPreview() {
         <Table.Summary.Cell colSpan={3} className="!align-top !ps-0 !pe-0" style={{ height: 20 }}>
           <Flex style={{ borderTop: "1px solid", borderLeft: "1px solid" }}>
             <Typography.Text className="tx-info" style={{ marginLeft: 10 }} strong>
-              ({thaiBahtText(hData?.total_price || 0, 2, 2)}).
+              ({billingAmountInWords(hData?.total_price)}).
             </Typography.Text>
           </Flex>
         </Table.Summary.Cell>
@@ -185,7 +200,7 @@ function BLPrintPreview() {
               style={{ marginRight: 10, marginTop: 4, textAlign: "right", width: "100%" }}
               strong
             >
-              {hData?.total_price}
+              {formatBillingNumber(hData?.total_price)}
             </Typography.Text>
           </Flex>
         </Table.Summary.Cell>
@@ -243,7 +258,7 @@ function BLPrintPreview() {
                       summary={isLast ? ReceiptSummary : undefined}
                     />
                     {!isLast && (
-                      <div className="tx-info" style={{ textAlign: "right", paddingTop: 4, color: "#555" }}>
+                      <div className="tx-info bl-continued" style={{ textAlign: "right", paddingTop: 4 }}>
                         (มีต่อหน้าถัดไป)
                       </div>
                     )}

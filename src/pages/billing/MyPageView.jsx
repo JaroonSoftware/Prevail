@@ -12,7 +12,7 @@ import dayjs from "dayjs";
 import BillingNoteService from "../../service/BillingNote.Service";
 
 import { TagInvoiceStatus } from "../../components/badge-and-tag";
-import { formatMoney } from "../../utils/util";
+import { formatBillingNumber } from "../../utils/billingNumber";
 import { blViewColumns } from "./model";
 import AuditInfo from "../../components/AuditInfo";
 
@@ -43,7 +43,7 @@ export default function BillingView() {
         setBlCode(header?.blcode || "");
 
         buildMasterItems(header || {});
-        buildDetailItems(detail || []);
+        buildDetailItems(detail || [], Number(header?.discount || 0));
         buildLastUpdateInfo(header || {});
       } catch (err) {
         console.warn(err);
@@ -127,7 +127,7 @@ export default function BillingView() {
     setLastItems(items);
   };
 
-  const buildDetailItems = (detail = []) => {
+  const buildDetailItems = (detail, discount) => {
     const data = Array.isArray(detail) ? detail : [];
 
     const tableNode = (
@@ -143,7 +143,7 @@ export default function BillingView() {
           const total = (pageData || []).reduce((sum, r) => {
             return sum + Number(r?.qty || 0) * Number(r?.price || 0);
           }, 0);
-          const discount = Number(master?.discount || 0);
+
           const grandTotal = total - discount;
 
           return (
@@ -155,7 +155,7 @@ export default function BillingView() {
                 </Table.Summary.Cell>
                 <Table.Summary.Cell index={2} align="right" className="!pe-2">
                   <Typography.Text>
-                    {formatMoney(total, 2)}
+                    {formatBillingNumber(total)}
                   </Typography.Text>
                 </Table.Summary.Cell>
               </Table.Summary.Row>
@@ -166,7 +166,7 @@ export default function BillingView() {
                 </Table.Summary.Cell>
                 <Table.Summary.Cell index={2} align="right" className="!pe-2">
                   <Typography.Text>
-                    {formatMoney(discount, 2)}
+                    {formatBillingNumber(discount)}
                   </Typography.Text>
                 </Table.Summary.Cell>
               </Table.Summary.Row>
@@ -177,7 +177,7 @@ export default function BillingView() {
                 </Table.Summary.Cell>
                 <Table.Summary.Cell index={2} align="right" className="!pe-2">
                   <Typography.Text type="danger">
-                    {formatMoney(grandTotal, 2)}
+                    {formatBillingNumber(grandTotal)}
                   </Typography.Text>
                 </Table.Summary.Cell>
               </Table.Summary.Row>

@@ -1,5 +1,9 @@
 import React, { forwardRef } from "react";
 import { Card, QRCode } from "antd";
+import { comma, formatDocumentNumber } from "../../../utils/util";
+
+const displayWeight = (value) =>
+  typeof value === "number" ? comma(value, 3) : formatDocumentNumber(value);
 
 const keyStyled = {
   border: "1px solid",
@@ -88,8 +92,7 @@ const DocWRTag = forwardRef(({ printData }, ref) => {
             <tr>
               <td style={keyStyled}>WEIGHT</td>
               <td style={valueStyled}>
-                {data?.sup_weight?.toLocaleString() ||
-                  data.weight?.toLocaleString()}{" "}
+                {displayWeight(data.sup_weight) || displayWeight(data.weight)}{" "}
                 KGs.
               </td>
             </tr>

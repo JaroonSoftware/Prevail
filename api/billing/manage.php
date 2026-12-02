@@ -20,8 +20,8 @@ try {
         extract($_POST, EXTR_OVERWRITE, "_");
 
         // var_dump($_POST);
-        $sql = "insert bl_master (`blcode`, `bldate`, `cuscode`,`payment`,`duedate`, `total_price`,`discount`,`remark`,created_by,updated_by) 
-        values (:blcode,:bldate,:cuscode,:payment,:duedate,:total_price,:discount,
+        $sql = "insert bl_master (`blcode`, `bldate`, `cuscode`,`payment`,`duedate`, `total_price`,`discount`,`grand_total_price`,`remark`,created_by,updated_by)
+        values (:blcode,:bldate,:cuscode,:payment,:duedate,:total_price,:discount,0,
         :remark,:action_user,:action_user)";
 
         $stmt = $conn->prepare($sql);
@@ -100,6 +100,13 @@ try {
         $rest_json = file_get_contents("php://input");
         $_PUT = json_decode($rest_json, true);
         extract($_PUT, EXTR_OVERWRITE, "_");
+        $header = (object)$header;
+        $lock = $conn->prepare("SELECT doc_status FROM bl_master WHERE blcode = :b FOR UPDATE");
+        $lock->execute(array('b' => $header->blcode));
+        $status = $lock->fetchColumn();
+        if ($status === false || in_array($status, array('ออกใบเสร็จแล้ว', 'ยกเลิก'), true)) {
+            throw new Exception("ไม่สามารถแก้ไขใบวางบิลนี้ได้");
+        }
         // var_dump($_POST);
         $sql = "
         update bl_master 
@@ -107,7 +114,7 @@ try {
         bldate = :bldate,
         cuscode = :cuscode,
         payment = :payment,
-        deldate = :deldate,
+        duedate = :duedate,
         total_price = :total_price,    
         remark = :remark,
         updated_date = CURRENT_TIMESTAMP(),
@@ -117,12 +124,10 @@ try {
         $stmt = $conn->prepare($sql);
         if (!$stmt) throw new PDOException("Insert data error => {$conn->errorInfo()}");
 
-        $header = (object)$header;
-
         $stmt->bindParam(":bldate", $header->bldate, PDO::PARAM_STR);
         $stmt->bindParam(":cuscode", $header->cuscode, PDO::PARAM_STR);
         $stmt->bindParam(":payment", $header->payment, PDO::PARAM_STR);
-        $stmt->bindParam(":deldate", $header->deldate, PDO::PARAM_STR);
+        $stmt->bindParam(":duedate", $header->duedate, PDO::PARAM_STR);
         $stmt->bindParam(":total_price", $header->total_price, PDO::PARAM_STR);
         $stmt->bindParam(":remark", $header->remark, PDO::PARAM_STR);
         $stmt->bindParam(":action_user", $action_user, PDO::PARAM_INT);
@@ -166,7 +171,7 @@ try {
         bill_apply_discount($conn, (string)$header->blcode);
         $conn->commit();
         http_response_code(200);
-        echo json_encode(array("data" => array("code" => $code)));
+        echo json_encode(array("data" => array("code" => $header->blcode)));
     } else  if ($_SERVER["REQUEST_METHOD"] == "DELETE") {
         // $code = $_DELETE["code"];
         $blcode = $_GET["code"];
@@ -208,7 +213,7 @@ try {
         $sql .= " left join `bl_master` as m on (m.blcode=a.blcode)";
         $sql .= " left join `legacy_sales` as l on (l.doc_no=a.dncode and l.cuscode=m.cuscode and IFNULL(a.stcode,'')='' and l.active_status='Y')";
         $sql .= " where a.blcode = :code";
-        $sql .= " order by a.socode ASC";
+        $sql .= " ORDER BY COALESCE(d.dndate, l.doc_date) IS NULL, dndate ASC, a.socode ASC, a.code ASC";
 
         $stmt = $conn->prepare($sql);
         if (!$stmt->execute(['code' => $code])) {

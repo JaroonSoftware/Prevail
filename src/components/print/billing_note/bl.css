@@ -372,6 +372,11 @@
   font-family: inherit;
 }
 
+.bl-pages .bl-continued { color: #000; }
+@media screen {
+  .bl-pages .bl-continued { color: #555; }
+}
+
 .bl-pages .bl-signature {
   display: grid;
   gap: 8px;

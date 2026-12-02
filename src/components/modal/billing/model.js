@@ -1,7 +1,7 @@
 import DocumentLink from "../../DocumentLink";
 
 import { TagInvoiceStatus } from "../../badge-and-tag";
-import { formatMoney } from "../../../utils/util";
+import { formatBillingNumber } from "../../../utils/billingNumber";
 
 /** get items column */
 export const customersColumn = ()=>{
@@ -43,10 +43,7 @@ export const customersColumn = ()=>{
         align: "right",
         className: "!pe-3",
         render: (_, rec) =>
-          formatMoney(
-            Number(rec?.total_price || 0) - Number(rec?.discount || 0),
-            2
-          ),
+          formatBillingNumber(Number(rec?.total_price || 0) - Number(rec?.discount || 0)),
       },
       {
         title: "สถานะ",

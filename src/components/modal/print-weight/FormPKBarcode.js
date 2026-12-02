@@ -1,5 +1,6 @@
 import { forwardRef } from "react";
 import { QRCodeSVG } from "qrcode.react";
+import { formatDocumentNumber } from "../../../utils/util";
 
 /** ขนาดสติกเกอร์ "1 ดวง" (มม.) — แหล่งความจริงที่เดียว
  *  ตอนนี้ 100 x 75 mm แนวนอน 1 ดวงเต็มหน้า
@@ -250,14 +251,15 @@ export const PK_LABEL_STYLE = `
   }
   @media print {
     html, body { margin: 0; padding: 0; }
-    .pk-label { margin: 0; box-shadow: none; }
+    .pk-label { margin: 0; box-shadow: none; -webkit-text-stroke-width: 0.25px; }
+    .pk-label svg { -webkit-text-stroke-width: 0; }
   }
 `;
 
 /** 10.00 -> 10, 5.50 -> 5.5 */
 const fmtWeight = (v) => {
   const n = Number(v);
-  return Number.isFinite(n) ? String(n) : String(v ?? "");
+  return Number.isFinite(n) ? formatDocumentNumber(n) : String(v ?? "");
 };
 
 const FormPKBarcode = forwardRef(

@@ -2,7 +2,7 @@ import DocumentLink from "../../DocumentLink";
 /** get items column */
 import { TagSalesOrderStatus, TagDeliveryNoteStatus } from "../../badge-and-tag";
 import dayjs from "dayjs";
-import { formatMoney } from "../../../utils/util";
+import { formatBillingNumber } from "../../../utils/billingNumber";
 export const columns = ()=>{
   return [
     {
@@ -75,14 +75,14 @@ export const dnSummaryColumns = () => {
       key: "discount",
       width: "20%",
       align: "right",
-      render: (v) => (Number(v) > 0 ? formatMoney(Number(v), 2) : "-"),
+      render: (v) => (Number(v) > 0 ? formatBillingNumber(v) : "-"),
     },
     {
       title: "ยอดสุทธิ",
       key: "net",
       width: "30%",
       align: "right",
-      render: (_, r) => formatMoney(Number(r.total_price || 0) - Number(r.discount || 0), 2),
+      render: (_, r) => formatBillingNumber(Number(r.total_price || 0) - Number(r.discount || 0)),
     },
   ];
 };
@@ -118,6 +118,7 @@ export const shippingColumns = () => {
       dataIndex: "qty",
       width: "10%",
       key: "qty",
+      render: formatBillingNumber,
       align: "right",
     },
     {
@@ -132,6 +133,7 @@ export const shippingColumns = () => {
       dataIndex: "price",
       width: "10%",
       key: "price",
+      render: formatBillingNumber,
       align: "right",
     },
   ];

@@ -11,7 +11,8 @@ import { TagInvoiceStatus } from "../../components/badge-and-tag";
 import { TagsCreateBy } from "../../components/badge-and-tag/";
 import dayjs from 'dayjs';
 import {  EditOutlined , PrinterOutlined,ExclamationCircleOutlined} from "@ant-design/icons";
-import { comma,formatMoney } from '../../utils/util';
+import { formatMoney } from '../../utils/util';
+import { formatBillingNumber } from '../../utils/billingNumber';
 
 const calTotalDiscount = (rec) => {
   const total =  Number(rec?.qty ||  0) * Number(rec?.price ||  0);
@@ -161,7 +162,7 @@ export const detailColumns = [
       width: 100,
       align: "right",
       className: "!pe-3",
-      render: (value) => formatMoney(Number(value || 0), 2),
+      render: formatBillingNumber,
     },
     {
       title: "ราคาขาย",
@@ -170,7 +171,7 @@ export const detailColumns = [
       width: 110,
       align: "right",
       className: "!pe-3",
-      render: (value) => formatMoney(Number(value || 0), 2),
+      render: formatBillingNumber,
     },
     {
       title: "มูลค่ารวม",
@@ -179,7 +180,7 @@ export const detailColumns = [
       align: "right",
       className: "!pe-3",
       render: (_, record) =>
-        formatMoney(Number(record?.qty || 0) * Number(record?.price || 0), 2),
+        formatBillingNumber(Number(record?.qty || 0) * Number(record?.price || 0)),
     },
   ];
 
@@ -225,7 +226,7 @@ export const blViewColumns = [
         align: "right",
         width: 120,
         className: "!pe-3",
-        render: (v) => formatMoney(Number(v || 0), 2),
+        render: formatBillingNumber,
       },
       {
         title: "ราคาขาย",
@@ -234,7 +235,7 @@ export const blViewColumns = [
         align: "right",
         width: 140,
         className: "!pe-3",
-        render: (v) => formatMoney(Number(v || 0), 2),
+        render: formatBillingNumber,
       },
       {
         title: "หน่วยสินค้า",
@@ -250,7 +251,7 @@ export const blViewColumns = [
         width: 140,
         className: "!pe-3",
         render: (_, rec) =>
-          formatMoney(Number(rec?.qty || 0) * Number(rec?.price || 0), 2),
+          formatBillingNumber(Number(rec?.qty || 0) * Number(rec?.price || 0)),
       },
       {
         title: "VAT (%)",
@@ -270,7 +271,7 @@ export const blViewColumns = [
         render: (_, rec) => {
           const base = Number(rec?.qty || 0) * Number(rec?.price || 0);
           const net = base * (1 + Number(rec?.vat || 0) / 100);
-          return formatMoney(net, 2);
+          return formatBillingNumber(net);
         },
       },
     ];
@@ -314,7 +315,7 @@ export const prodcolumns = ({ handleRemove }) => [
     width: 140,
     align: "right",
     className: "!pe-3",
-    render: (value) => formatMoney(Number(value || 0), 2),
+    render: formatBillingNumber,
   },
   {
     title: "มูลค่ารวม",
@@ -323,7 +324,7 @@ export const prodcolumns = ({ handleRemove }) => [
     width: 160,
     align: "right",
     className: "!pe-3",
-    render: (value) => formatMoney(Number(value || 0), 2),
+    render: formatBillingNumber,
   },
   {
     title: "ลบ",
@@ -399,7 +400,7 @@ export const productColumn = ({handleRemove,handleSelectChange}) => [
     editable: true,
     required: true,
     type:'number',
-    render: (_, rec) => <>{ comma( Number(rec?.qty ||  0),  2, 0 )}</>,
+    render: formatBillingNumber,
   },
   {
     title: "ราคาขาย",
@@ -411,7 +412,7 @@ export const productColumn = ({handleRemove,handleSelectChange}) => [
     editable: true,
     required: true,
     type:'number',
-    render: (_, rec) => <>{ comma( Number(rec?.price ||  0),  2, 2 )}</>,
+    render: formatBillingNumber,
   },
   {
     title: "หน่วยสินค้า",
@@ -428,7 +429,7 @@ export const productColumn = ({handleRemove,handleSelectChange}) => [
     width: "8%",
     align: "right",
     className: "!pe-3",
-    render: (_, rec) => <>{ comma( calTotalDiscount(rec),  2, 2 )}</>,
+    render: (_, rec) => formatBillingNumber(calTotalDiscount(rec)),
   },
   {
     title: "ตัวเลือก",

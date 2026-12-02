@@ -23,7 +23,6 @@ import {
 } from "antd";
 
 import BillingNoteService from "../../service/BillingNote.Service";
-import DeliveryNoteService from "../../service/DeliveryNote.service";
 import OptionService from "../../service/Options.service";
 import { Authenticate } from "../../service/Authenticate.service";
 import { SaveFilled, SearchOutlined } from "@ant-design/icons";
@@ -37,7 +36,8 @@ import {
 } from "./model";
 
 import dayjs from "dayjs";
-import { delay, formatMoney } from "../../utils/util";
+import { delay } from "../../utils/util";
+import { formatBillingInput, formatBillingNumber } from "../../utils/billingNumber";
 import { ButtonBack } from "../../components/button";
 import { useLocation, useNavigate } from "react-router-dom";
 import {TbSquareRoundedX} from "react-icons/tb";
@@ -46,7 +46,6 @@ import { LuPackageSearch } from "react-icons/lu";
 import { LuPrinter } from "react-icons/lu";
 import AuditInfo from "../../components/AuditInfo";
 const blservice = BillingNoteService();
-const dnservice = DeliveryNoteService();
 const opservice = OptionService();
 const authService = Authenticate();
 
@@ -123,7 +122,6 @@ function BillingnoteManage() {
   /** Modal handle */
   const [openCustomers, setOpenCustomers] = useState(false);
   const [openProduct, setOpenProduct] = useState(false);
-  const [savingRowKey, setSavingRowKey] = useState(null);
 
   /** Billing Note state */
   const [blCode, setBLCode] = useState(null);
@@ -203,7 +201,7 @@ function BillingnoteManage() {
     const perDn = new Map();
     newData.forEach((v) => { if (v?.dn_discount != null) perDn.set(v.dncode, Number(v.dn_discount || 0)); });
     const discount = perDn.size
-      ? Math.round([...perDn.values()].reduce((a, x) => a + x, 0) * 100) / 100
+      ? [...perDn.values()].reduce((a, x) => a + x, 0)
       : Number(form.getFieldValue("discount") || 0);
     form.setFieldValue("discount", discount);
     const grand_total_price = total_price - discount;
@@ -356,67 +354,13 @@ function BillingnoteManage() {
     ) : null;
   };
 
-  // แก้ไข จำนวน/ราคา ในตารางโดยตรง (เก็บในสถานะก่อน กด "บันทึก" เพื่ออัปเดตใบส่งของ)
+  // จำนวนและราคาที่แก้ในหน้านี้บันทึกพร้อมใบวางบิล
   const handleEditDetailCell = (rowKey, field, value) => {
     setListDetail((state) => state.map((item) => (
       item?._rowKey === rowKey
-        ? { ...item, [field]: Number(value || 0), _dirty: true }
+        ? { ...item, [field]: Number(value || 0) }
         : item
     )));
-  };
-
-  // บันทึกการแก้ไขรายการ ไปที่ "ใบส่งของ" (dndetail) แทนใบขายสินค้า
-  const handleSaveDetailRow = async (record) => {
-    if (!record?.dncode || !record?.stcode) {
-      message.warning("ไม่พบรายการใบส่งของที่ต้องการแก้ไข");
-      return;
-    }
-
-    const nextQty = Number(record?.qty || 0);
-    const nextPrice = Number(record?.price || 0);
-
-    try {
-      setSavingRowKey(record._rowKey);
-
-      const res = await dnservice.get(record.dncode, { ignoreLoading: true });
-      const { header, detail } = res?.data || {};
-      const dnDetail = Array.isArray(detail) ? [...detail] : [];
-
-      const targetIndex = dnDetail.findIndex((item) => (
-        item?.stcode === record.stcode &&
-        (!record?.socode || item?.socode === record.socode)
-      ));
-      if (targetIndex < 0) {
-        throw new Error("ไม่พบรายการสินค้าในใบส่งของ");
-      }
-
-      const updatedDetail = dnDetail.map((item, index) => (
-        index === targetIndex
-          ? { ...item, qty: nextQty, price: nextPrice }
-          : item
-      ));
-
-      const total_price = updatedDetail.reduce((total, item) => (
-        total + Number(item?.qty || 0) * Number(item?.price || 0)
-      ), 0);
-
-      await dnservice.update({
-        header: { ...header, total_price },
-        detail: updatedDetail,
-      }, { ignoreLoading: true });
-
-      setListDetail((state) => state.map((item) => (
-        item?._rowKey === record._rowKey
-          ? { ...item, qty: nextQty, price: nextPrice, _dirty: false }
-          : item
-      )));
-
-      message.success("แก้ไขรายการและอัปเดตใบส่งของแล้ว");
-    } catch (error) {
-      message.error(error?.message || "แก้ไขรายการสินค้าไม่สำเร็จ");
-    } finally {
-      setSavingRowKey(null);
-    }
   };
 
   const handleCancelBilling = () => {
@@ -462,6 +406,9 @@ function BillingnoteManage() {
               controls={false}
               className="width-100"
               disabled={isLockedStatus}
+              precision={3}
+              step={0.001}
+              formatter={formatBillingInput}
               value={Number(record?.[col.key] ?? 0)}
               onChange={(value) =>
                 handleEditDetailCell(record?._rowKey, col.key, value)
@@ -471,26 +418,7 @@ function BillingnoteManage() {
         };
       }
       return col;
-    })
-    .concat([
-      {
-        title: "บันทึก",
-        key: "save",
-        width: 90,
-        align: "center",
-        render: (_, record) => (
-          <Button
-            size="small"
-            type="primary"
-            loading={savingRowKey === record?._rowKey}
-            disabled={isLockedStatus || !record?._dirty}
-            onClick={() => handleSaveDetailRow(record)}
-          >
-            บันทึก
-          </Button>
-        ),
-      },
-    ]);
+    });
 
   const SectionCustomers = (
     <>
@@ -645,7 +573,7 @@ function BillingnoteManage() {
                         style={{ borderRight: "0px solid" }}
                       >
                         <Typography.Text type="danger">
-                          {formatMoney(Number(formDetail?.total_price || 0))}
+                          {formatBillingNumber(formDetail?.total_price)}
                         </Typography.Text>
                       </Table.Summary.Cell>
                       <Table.Summary.Cell>Baht</Table.Summary.Cell>
@@ -669,6 +597,7 @@ function BillingnoteManage() {
                         <Form.Item name="discount" className="!m-0">
                           <InputNumber
                             className="width-100 input-30"
+                            formatter={formatBillingInput}
                             controls={false}
                             style={{ textAlignLast: "right" }}
                             disabled
@@ -702,9 +631,7 @@ function BillingnoteManage() {
                         style={{ borderRigth: "0px solid" }}
                       >
                         <Typography.Text type="danger">
-                          {formatMoney(
-                            Number(formDetail?.grand_total_price || 0),
-                          )}
+                          {formatBillingNumber(formDetail?.grand_total_price)}
                         </Typography.Text>
                       </Table.Summary.Cell>
                       <Table.Summary.Cell>Baht</Table.Summary.Cell>
@@ -768,6 +695,7 @@ function BillingnoteManage() {
             icon={<SaveFilled style={{ fontSize: "1rem" }} />}
             type="primary"
             style={{ width: "9.5rem" }}
+            disabled={isLockedStatus}
             onClick={() => {
               handleConfirm();
             }}
@@ -811,6 +739,7 @@ function BillingnoteManage() {
             icon={<SaveFilled style={{ fontSize: "1rem" }} />}
             type="primary"
             style={{ width: "9.5rem" }}
+            disabled={isLockedStatus}
             onClick={() => {
               handleConfirm();
             }}

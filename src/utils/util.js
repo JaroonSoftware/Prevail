@@ -132,6 +132,15 @@ export const comma = (number, dmax = 2, dmin = 0) =>
     maximumFractionDigits: dmax,
   });
 
+// Group only the integer part so decimal strings from the API keep their precision.
+export const formatDocumentNumber = (value) => {
+  const text = String(value ?? "");
+  const parts = /^([+-]?)(\d+)(\.\d+)?$/.exec(text);
+  if (!parts) return text;
+  const [, sign, integer, fraction = ""] = parts;
+  return sign + integer.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + fraction;
+};
+
 export const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export const filterOption = (input, option) =>

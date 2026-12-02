@@ -1,4 +1,5 @@
 import { Typography } from "antd";
+import { formatDocumentNumber } from "../../../utils/util";
 
 export const column = [
   {
@@ -39,6 +40,7 @@ export const column = [
     width: "15%",
     key: "price",
     dataIndex: "price",
+    render: formatDocumentNumber,
    
   },
 ];
@@ -81,5 +83,6 @@ export const column2 = [
     width: "15%",
     key: "price",
     dataIndex: "price",
+    render: formatDocumentNumber,
   },
 ];

@@ -409,15 +409,30 @@ try {
         /* จำนวน/ราคาเปลี่ยน -> ส่วนลดของใบส่งของคำนวณใหม่ (% เดิมจากใบขาย) */
         dn_apply_discount($conn, (string)$header->dncode);
 
+        // Refresh only affected product groups. Other lines may have billing-specific precision.
+        $billProducts = $changedProducts;
+        foreach ($oldByCode as $id => $old) {
+            if (!isset($submittedCodes[$id])) $billProducts[$old['socode']][$old['stcode']] = true;
+        }
+        foreach ($detail as $value) {
+            $line = (array)$value;
+            if (!empty($line['_new']) || (string)$line['stcode'] !== (string)$oldByCode[$line['code']]['stcode']) {
+                $billProducts[$line['socode']][$line['stcode']] = true;
+            }
+        }
         foreach ($linkedBills as $bill) {
-            $conn->prepare("DELETE FROM bl_detail WHERE blcode = :b AND dncode = :d")
-                ->execute(array('b' => $bill['blcode'], 'd' => $header->dncode));
-            $conn->prepare("INSERT INTO bl_detail (blcode,socode,dncode,stcode,qty,price,unit)
-                SELECT :b,socode,dncode,stcode,qty,price,unit FROM dndetail WHERE dncode = :d")
-                ->execute(array('b' => $bill['blcode'], 'd' => $header->dncode));
-            $conn->prepare("UPDATE bl_master SET total_price = (SELECT COALESCE(SUM(qty * price),0) FROM bl_detail WHERE blcode = :b),
-                updated_date = CURRENT_TIMESTAMP(), updated_by = :u WHERE blcode = :code")
-                ->execute(array('b' => $bill['blcode'], 'u' => $action_user, 'code' => $bill['blcode']));
+            $delete = $conn->prepare("DELETE FROM bl_detail WHERE blcode = :b AND dncode = :d AND socode = :s AND stcode = :p");
+            $copy = $conn->prepare("INSERT INTO bl_detail (blcode,socode,dncode,stcode,qty,price,unit)
+                SELECT :b,socode,dncode,stcode,qty,price,unit FROM dndetail WHERE dncode = :d AND socode = :s AND stcode = :p");
+            foreach ($billProducts as $so => $products) {
+                foreach (array_keys($products) as $product) {
+                    $params = array('b' => $bill['blcode'], 'd' => $header->dncode, 's' => $so, 'p' => $product);
+                    $delete->execute($params);
+                    $copy->execute($params);
+                }
+            }
+            $conn->prepare("UPDATE bl_master SET updated_date = CURRENT_TIMESTAMP(), updated_by = :u WHERE blcode = :code")
+                ->execute(array('u' => $action_user, 'code' => $bill['blcode']));
             bill_apply_discount($conn, (string)$bill['blcode']);
         }
         // Keep unpaid receipts consistent with the updated billing totals.

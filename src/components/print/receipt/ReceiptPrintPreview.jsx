@@ -11,7 +11,7 @@ import { Button, Flex, Table, Typography, message, Row, Col } from "antd";
 import { column } from "./receipt.model";
 import thaiBahtText from "thai-baht-text";
 import dayjs from "dayjs";
-// import { comma } from "../../../utils/util";
+import { formatDocumentNumber } from "../../../utils/util";
 import { PiPrinterFill } from "react-icons/pi";
 import { LoadingOutlined } from "@ant-design/icons";
 import { Spin } from "antd";
@@ -169,7 +169,7 @@ function ReceiptPrintPreview() {
                 style={{ marginLeft: 10, marginTop: 4 }}
                 strong
               >
-                {hData?.total_price}
+                {formatDocumentNumber(hData?.total_price)}
               </Typography.Text>
             </Flex>
           </Table.Summary.Cell>

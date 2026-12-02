@@ -1,7 +1,7 @@
 import React, {useState, useEffect} from 'react';
 
 import { Modal, Card, Table, message, Form, Spin,Button, Typography } from "antd";
-import { formatMoney } from '../../../utils/util';
+import { formatBillingNumber } from '../../../utils/billingNumber';
 import { Row, Col, Space } from "antd";
 import { Input } from "antd";
 import { SearchOutlined } from "@ant-design/icons";
@@ -151,7 +151,7 @@ export default function ModalBilling({show, close, values, selected, cuscode}) {
             <Typography.Text strong>
                 เลือก {itemsRowKeySelect.length} ใบ ยอดรวมเงิน{" "}
                 <Typography.Text strong type="success" style={{ fontSize: "1.05rem" }}>
-                    {formatMoney(selectedTotal, 2)}
+                    {formatBillingNumber(selectedTotal)}
                 </Typography.Text>{" "}
                 บาท
             </Typography.Text>

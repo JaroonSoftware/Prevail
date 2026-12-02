@@ -1,5 +1,5 @@
 import { Typography } from "antd";
-import { comma } from "../../../utils/util";
+import { formatBillingNumber } from "../../../utils/billingNumber";
 import dayjs from 'dayjs';
 export const column = [
   {
@@ -36,7 +36,7 @@ export const column = [
     key: "redate",
     width: "10%",
     dataIndex: "redate",
-    render: (v) => dayjs(v).format("DD/MM/YYYY"),
+    render: (v) => v ? dayjs(v).format("DD/MM/YYYY") : "-",
   },
   {
     title: (
@@ -60,8 +60,8 @@ export const column = [
     key: "total_price",
     dataIndex: "total_price",
     width: "10%",
-    render: (v,t) => (
-      <Typography.Text className="tx-info" style={{paddingRight: "20px"}}>{comma(Number(t.total_price || 0), 2)}</Typography.Text>
+    render: (value) => (
+      <Typography.Text className="tx-info" style={{paddingRight: "20px"}}>{formatBillingNumber(value)}</Typography.Text>
     ),
     onCell: () => ({
       style: {
