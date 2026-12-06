@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__) . "/common/sales-quantity.php";
 require_once dirname(__DIR__) . "/common/discount.php";
 ob_start();
 include_once(dirname(__FILE__, 2) . "/onload.php");
@@ -18,6 +19,7 @@ try {
         $rest_json = file_get_contents("php://input");
         $_POST = json_decode($rest_json, true);
         extract($_POST, EXTR_OVERWRITE, "_");
+        check_sales_quantities($conn, $detail, ['bl_detail.qty']);
 
         // var_dump($_POST);
         $sql = "insert bl_master (`blcode`, `bldate`, `cuscode`,`payment`,`duedate`, `total_price`,`discount`,`grand_total_price`,`remark`,created_by,updated_by)
@@ -100,6 +102,7 @@ try {
         $rest_json = file_get_contents("php://input");
         $_PUT = json_decode($rest_json, true);
         extract($_PUT, EXTR_OVERWRITE, "_");
+        check_sales_quantities($conn, $detail, ['bl_detail.qty']);
         $header = (object)$header;
         $lock = $conn->prepare("SELECT doc_status FROM bl_master WHERE blcode = :b FOR UPDATE");
         $lock->execute(array('b' => $header->blcode));
@@ -176,6 +179,9 @@ try {
         // $code = $_DELETE["code"];
         $blcode = $_GET["code"];
 
+        $lock = $conn->prepare("SELECT doc_status FROM bl_master WHERE blcode=? FOR UPDATE");
+        $lock->execute([$blcode]);
+        if ($lock->fetchColumn() !== "รอออกใบเสร็จรับเงิน") throw new RuntimeException("กรุณาตรวจสอบสถานะหรือยกเลิกใบเสร็จก่อนยกเลิกใบวางบิล");
         $sql = "update bl_master set active_status = 'N',doc_status = 'ยกเลิก', updated_date = CURRENT_TIMESTAMP(), updated_by = " . (int)($action_user ?? 0) . " where blcode = :blcode";
         $stmt = $conn->prepare($sql);
         if (!$stmt->execute(['blcode' => $blcode])) {
@@ -206,7 +212,8 @@ try {
         $header = $stmt->fetch(PDO::FETCH_ASSOC);
 
         /* LEFT JOIN: บรรทัด "ใบขายข้อมูลเก่า" ไม่มีสินค้า/ใบส่งของ (stcode ว่าง) */
-        $sql = "SELECT a.code,a.blcode,a.socode,a.dncode,COALESCE(d.dndate,l.doc_date) AS dndate,a.qty,a.stcode, a.price,a.unit,";
+        $dnDiscount = so_discount_ready($conn) ? "COALESCE(d.discount,0)" : "0";
+        $sql = "SELECT a.code,a.blcode,a.socode,a.dncode,COALESCE(d.dndate,l.doc_date) AS dndate,a.qty,a.stcode, a.price,a.unit,$dnDiscount AS dn_discount,";
         $sql .= " COALESCE(i.stname, CONCAT('ยอดขายตามใบ ', a.dncode)) AS stname, IF(l.id IS NULL, 0, 1) AS legacy ";
         $sql .= " FROM `bl_detail` as a left join `items` as i on (a.stcode=i.stcode)  ";
         $sql .= " left join `dnmaster` as d on (a.dncode=d.dncode)";

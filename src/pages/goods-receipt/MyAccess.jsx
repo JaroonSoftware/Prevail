@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { Card } from 'antd';
 import { Collapse, Form, Flex, Row, Col, Space } from 'antd';
-import { Input, Button, Table, message, DatePicker, Typography } from 'antd';
+import { Input, Select, Button, Table, message, DatePicker, Typography } from 'antd';
 import { SearchOutlined, ClearOutlined, FileAddOutlined } from '@ant-design/icons'; 
 import { accessColumn } from "./model";
 
@@ -66,6 +66,15 @@ const GoodsReceiptAccess = () => {
                 <Form.Item label='ชื่อผู้ขาย' name='supname'>
                     <Input placeholder='ใส่ชื่อผู้ขาย' />
                 </Form.Item>                            
+            </Col>
+            <Col xs={24} sm={8}>
+                <Form.Item label="สถานะเอกสาร" name="receipt_filter" initialValue="active">
+                    <Select options={[
+                        { value: "active", label: "ใช้งาน" },
+                        { value: "cancelled", label: "ยกเลิก" },
+                        { value: "all", label: "ทั้งหมด" },
+                    ]} />
+                </Form.Item>
             </Col>
         </Row>
         <Row gutter={[8,8]}>
@@ -155,29 +164,10 @@ const GoodsReceiptAccess = () => {
 
     const handleEdit = (data) => {
         
-        navigate("manage/edit", { state: { config: {...mngConfig, title:"แก้ไขใบรับสินค้า", action:"edit", code:data?.grcode} }, replace:true } );
+        navigate("manage/edit", { state: { config: {...mngConfig, title:"รายละเอียดใบรับสินค้า", action:"edit", code:data?.grcode} }, replace:true } );
     }; 
 
-    const handleDelete = (data) => { 
-        // startLoading();
-        quotService.deleted(data?.quotcode).then( _ => {
-            const tmp = accessData.filter( d => d.quotcode !== data?.quotcode );
-
-            setAccessData([...tmp]); 
-        })
-        .catch(err => {
-            console.log(err);
-            message.error("Request error!");
-        });
-    }; 
-
-    const handlePrint = (recode) => {
-        const newWindow = window.open('', '_blank');
-        newWindow.location.href = `/quo-print/${recode.grcode}`;
-      };
-    
-
-    const column = accessColumn( {handleEdit, handleDelete, handlePrint });
+    const column = accessColumn({ handleEdit });
 
     const handleTableChange = (pagination) => {
         const nextPagination = {

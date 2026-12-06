@@ -3,6 +3,7 @@ ob_start();
 include_once(dirname(__FILE__, 2) . "/onload.php");
 include_once(dirname(__FILE__, 2) . "/common/fnc-code.php");
 
+require_once dirname(__DIR__) . "/receipt/workflow.php";
 $db = new DbConnect;
 $conn = $db->connect();
 $conn->beginTransaction();
@@ -27,6 +28,7 @@ try {
         if (!$stmt) throw new PDOException("Insert data error => {$conn->errorInfo()}");
 
         $res = (object)$res;
+        re_lock_active($conn, $res->recode);
         $stmt->bindParam(":recode", $res->recode, PDO::PARAM_STR);
         $stmt->bindParam(":paydate", $res->paydate, PDO::PARAM_STR);
         $stmt->bindParam(":paid_amount", $res->paid_amount, PDO::PARAM_STR);
@@ -45,13 +47,12 @@ try {
         }
 
         $sql = "
-            update receipt 
-            set
-            total_paid = total_paid + :paid_amount,
+            update receipt set created_date=created_date,
             doc_status = CASE 
                 WHEN (total_paid + :paid_amount) >= grand_total_price THEN 'ชำระเงินครบแล้ว' 
                 ELSE 'ชำระเงินไม่ครบ' 
             END,
+            total_paid = total_paid + :paid_amount,
             updated_date = CURRENT_TIMESTAMP(),
             updated_by = :action_user
             where recode = :recode";
@@ -92,6 +93,7 @@ try {
         if (!$stmt) throw new PDOException("Insert data error => {$conn->errorInfo()}");
 
         $header = (object)$header;
+        re_lock_active($conn, $header->recode);
 
         $stmt->bindParam(":redate", $header->redate, PDO::PARAM_STR);
         $stmt->bindParam(":cuscode", $header->cuscode, PDO::PARAM_STR);
@@ -117,6 +119,7 @@ try {
         $recode = $row['recode'] ?? null;
         if (!$recode) throw new PDOException("Payment record not found");
 
+        re_lock_active($conn, $recode);
         $sql = "DELETE FROM receipt_payment WHERE code = :code";
         $stmt = $conn->prepare($sql);
         if (!$stmt->execute(['code' => $code])) {
@@ -124,11 +127,11 @@ try {
             throw new PDOException("Remove data error => $error");
         }
 
-        $stmt_sum = $conn->prepare("SELECT COALESCE(SUM(paid_amount), 0) AS new_total FROM receipt_payment WHERE recode = :recode");
+        $stmt_sum = $conn->prepare("SELECT COALESCE(SUM(paid_amount), 0) AS new_total FROM receipt_payment WHERE recode = :recode FOR UPDATE");
         $stmt_sum->execute(['recode' => $recode]);
         $new_total = (float)$stmt_sum->fetchColumn();
 
-        $stmt_grand = $conn->prepare("SELECT grand_total_price FROM receipt WHERE recode = :recode");
+        $stmt_grand = $conn->prepare("SELECT grand_total_price FROM receipt WHERE recode = :recode FOR UPDATE");
         $stmt_grand->execute(['recode' => $recode]);
         $grand_total = (float)($stmt_grand->fetchColumn() ?? 0);
 
@@ -140,7 +143,7 @@ try {
             $new_status = 'ชำระเงินไม่ครบ';
         }
 
-        $stmt_update = $conn->prepare("UPDATE receipt SET total_paid = :new_total, doc_status = :new_status, updated_date = CURRENT_TIMESTAMP(), updated_by = :action_user WHERE recode = :recode");
+        $stmt_update = $conn->prepare("UPDATE receipt SET created_date=created_date, total_paid = :new_total, doc_status = :new_status, updated_date = CURRENT_TIMESTAMP(), updated_by = :action_user WHERE recode = :recode");
         if (!$stmt_update->execute(['new_total' => $new_total, 'new_status' => $new_status, 'action_user' => $action_user, 'recode' => $recode])) {
             $error = $conn->errorInfo();
             throw new PDOException("Update receipt status error => $error");

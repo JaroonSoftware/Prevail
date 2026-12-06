@@ -6,9 +6,14 @@ $conn = $db->connect();
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $rest_json = file_get_contents("php://input");
-    $_POST = json_decode($rest_json, true);
-
-    extract($_POST, EXTR_OVERWRITE, "_");
+    $input = json_decode($rest_json, true) ?: [];
+    $catalog_code = $input['catalog_code'] ?? '';
+    $catalog_name = $input['catalog_name'] ?? '';
+    $active_status = $input['active_status'] ?? '';
+    $cuscode = $input['cuscode'] ?? '';
+    $cusname = $input['cusname'] ?? '';
+    $stcode = trim((string)($input['stcode'] ?? ''));
+    $stname = trim((string)($input['stname'] ?? ''));
 
 
     /* ใช้ parameter แทนการต่อสตริง (กัน SQL injection) */
@@ -26,6 +31,21 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $where[] = "EXISTS (SELECT 1 FROM catalog_link l JOIN customer c ON c.cuscode = l.cuscode
                             WHERE l.catalog_code = a.catalog_code AND CONCAT(COALESCE(c.prename,''), ' ', COALESCE(c.cusname,'')) LIKE :cusn)";
         $params['cusn'] = '%' . $cusname . '%';
+    }
+
+    // Both filters must match the same product. Return each catalog only once.
+    if ($stcode !== '' || $stname !== '') {
+        $product = ['d.catalog_code = a.catalog_code'];
+        if ($stcode !== '') {
+            $product[] = 'INSTR(d.stcode, :item_code) > 0';
+            $params['item_code'] = $stcode;
+        }
+        if ($stname !== '') {
+            $product[] = '(INSTR(i.stname, :item_name) > 0 OR INSTR(i.stnameEN, :item_name_en) > 0)';
+            $params['item_name'] = $params['item_name_en'] = $stname;
+        }
+        $where[] = 'EXISTS (SELECT 1 FROM catalog_detail d JOIN items i ON i.stcode = d.stcode WHERE '
+            . implode(' AND ', $product) . ')';
     }
 
     try {

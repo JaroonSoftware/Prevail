@@ -32,6 +32,7 @@ const CatalogAccess = () => {
   const defaultTablePagination = { current: 1, pageSize: 25, pageSizeOptions: [10,25,35,50,100,200], showSizeChanger: true };
   const [form] = Form.useForm();
   const isFirstLoadRef = useRef(true);
+  const latestSearch = useRef(0);
   const getIgnoreLoading = () => {
     const ignoreLoading = !isFirstLoadRef.current;
     isFirstLoadRef.current = false;
@@ -86,11 +87,18 @@ const CatalogAccess = () => {
           </Form.Item>
         </Col>
       </Row>
-      <Row gutter={[8, 8]}>
-        <Col xs={24} sm={8} md={12} lg={12} xl={12}>
-          {/* Ignore */}
+      <Row gutter={[8, 8]} align="middle">
+        <Col xs={24} sm={12} lg={6}>
+          <Form.Item label="รหัสสินค้า" name="stcode">
+            <Input allowClear placeholder="ใส่รหัสสินค้าทั้งหมดหรือบางส่วน" />
+          </Form.Item>
         </Col>
-        <Col xs={24} sm={8} md={12} lg={12} xl={12}>
+        <Col xs={24} sm={12} lg={6}>
+          <Form.Item label="ชื่อสินค้า" name="stname">
+            <Input allowClear placeholder="ใส่ชื่อสินค้าไทยหรืออังกฤษ" />
+          </Form.Item>
+        </Col>
+        <Col xs={24} lg={12}>
           <Flex justify="flex-end" gap={8}>
             <Button
               type="primary"
@@ -140,21 +148,23 @@ const CatalogAccess = () => {
     />
   );
   const requestSearch = (payload) => {
-    setTimeout(
-      () =>
+    const request = ++latestSearch.current;
+    setTimeout(() => {
+        if (request !== latestSearch.current) return;
         clService
           .search(payload, { ignoreLoading: getIgnoreLoading() })
           .then((res) => {
+            if (request !== latestSearch.current) return;
             const { data } = res.data;
 
             setAccessData(data);
           })
           .catch((err) => {
+            if (request !== latestSearch.current) return;
             console.log(err);
             message.error("Request error!");
-          }),
-      80
-    );
+          });
+    }, 180);
   };
 
   const savePageState = (searchValues, pagination = tablePagination) => {

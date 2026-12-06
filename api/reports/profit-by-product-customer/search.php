@@ -5,8 +5,15 @@ http_response_code(400);
 
 $db = new DbConnect;
 $conn = $db->connect();
-/* ส่วนลด % ของใบส่งของ (มาจากใบขาย) แบ่งลงรายบรรทัด: ส่วนลด = จำนวน x ราคา x % (ก่อน VAT) */
-$dPct = (bool)$conn->query("SHOW COLUMNS FROM dnmaster LIKE 'discount_pct'")->fetch() ? "COALESCE(a.discount_pct,0)" : "0";
+require_once dirname(__DIR__, 2) . '/common/discount.php';
+$discountJoin = dn_report_discount_join($conn);
+require_once dirname(__DIR__, 2) . '/deliverynote/source-line-map.php';
+// Match one sales line even for older deliveries with repeated product codes.
+$source = "(SELECT COALESCE(
+    MIN(CASE WHEN s.price=b.price AND s.qty=b.qty THEN s.code END),
+    MIN(CASE WHEN s.price=b.price THEN s.code END), MIN(s.code))
+    FROM sodetail s WHERE s.socode=b.socode AND s.stcode=b.stcode)";
+if (dn_has_source_line($conn)) $source = "COALESCE(NULLIF(b.source_so_detail_code,0), $source)";
 
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
@@ -43,8 +50,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             IFNULL(i.buyprice, 0) AS buyprice,
             IFNULL(sd.total_cost, 0) AS total_cost,
             (IFNULL(b.qty, 0) * IFNULL(b.price, 0)) AS line_subtotal,
-            ROUND(IFNULL(b.qty, 0) * IFNULL(b.price, 0) * " . $dPct . " / 100, 2) AS line_discount,
-            (((IFNULL(b.qty, 0) * IFNULL(b.price, 0)) - ROUND(IFNULL(b.qty, 0) * IFNULL(b.price, 0) * " . $dPct . " / 100, 2)) * (1 + (IFNULL(sd.vat, IFNULL(i.vat, 0)) / 100))) AS line_net_total,
+            COALESCE(allocation.line_discount,0) AS line_discount,
+            (((IFNULL(b.qty, 0) * IFNULL(b.price, 0)) - COALESCE(allocation.line_discount,0)) * (1 + (IFNULL(sd.vat, IFNULL(i.vat, 0)) / 100))) AS line_net_total,
             IFNULL(
                 NULLIF(
                     CASE
@@ -56,7 +63,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 (IFNULL(b.qty, 0) * IFNULL(i.buyprice, 0))
             ) AS line_cost_total,
             (
-                (((IFNULL(b.qty, 0) * IFNULL(b.price, 0)) - ROUND(IFNULL(b.qty, 0) * IFNULL(b.price, 0) * " . $dPct . " / 100, 2)) * (1 + (IFNULL(sd.vat, IFNULL(i.vat, 0)) / 100))) -
+                (((IFNULL(b.qty, 0) * IFNULL(b.price, 0)) - COALESCE(allocation.line_discount,0)) * (1 + (IFNULL(sd.vat, IFNULL(i.vat, 0)) / 100))) -
                 IFNULL(
                     NULLIF(
                         CASE
@@ -70,7 +77,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             ) AS line_profit_total
         FROM dnmaster a
         LEFT JOIN dndetail b ON a.dncode = b.dncode
-        LEFT JOIN sodetail sd ON b.socode = sd.socode AND b.stcode = sd.stcode
+        $discountJoin
+        LEFT JOIN sodetail sd ON b.socode = sd.socode AND b.stcode = sd.stcode AND sd.code = $source
         LEFT JOIN items i ON b.stcode = i.stcode
         LEFT JOIN customer c ON a.cuscode = c.cuscode
         WHERE 1 = 1

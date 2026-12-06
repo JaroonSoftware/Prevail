@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__) . "/common/sales-quantity.php";
 
 require_once dirname(__DIR__) . "/common/packing.php";
 require_once dirname(__DIR__) . "/common/discount.php";
@@ -128,6 +129,7 @@ try {
         $rest_json = file_get_contents("php://input");
         $_POST = json_decode($rest_json, true);
         extract($_POST, EXTR_OVERWRITE, "_");
+        check_sales_quantities($conn, $detail, ['sodetail.qty']);
         $action_datetime = date("Y-m-d H:i:s");
         $action_user = $token->userid;
         $socode = document_number($conn, 'socode', true);
@@ -195,6 +197,7 @@ try {
         $rest_json = file_get_contents("php://input");
         $_PUT = json_decode($rest_json, true);
         extract($_PUT, EXTR_OVERWRITE, "_");
+        check_sales_quantities($conn, $detail, ['sodetail.qty']);
         $catalogDate = catalog_date($header['deldate'] ?? null);
         $detail = !$packingReady ? $detail : packing_prepare_lines($conn, $detail, (string)$header["cuscode"], (string)$header["socode"], $catalogDate);
         $action_datetime = date("Y-m-d H:i:s");

@@ -530,7 +530,7 @@ function MyManage() {
               <>
                 <div>รายการที่แก้/ลบ จะถูกล้าง barcode และต้องปริ้นหน้าถุงใหม่:</div>
                 {(d?.data?.clear || []).map((c, i) => (
-                  <div key={i}>• {c.stcode} {c.stname} {c.qty != null ? `(${c.qty} ${c.unit})` : ""} — {c.bags} ถุง</div>
+                  <div key={i}>• {c.stcode} {c.stname} {c.qty != null ? `(${comma(Number(c.qty), 3, 3)} ${c.unit})` : ""} — {c.bags} ถุง</div>
                 ))}
                 <div style={{ color: "#cf1322", marginTop: 8 }}>สติ๊กเกอร์เดิมของรายการเหล่านี้จะสแกนไม่ได้ · รายการที่ไม่ได้แก้ยังใช้ถุงเดิมได้</div>
               </>
@@ -954,7 +954,7 @@ function MyManage() {
           columns={[
             { title: "ข้อความจาก PO (รอจับคู่สินค้า)", dataIndex: "raw_name",
               render: (v, p) => <>{v}{p.confidence === "low" && <Tag color="red" className="!ms-2">อ่านไม่ชัด</Tag>}</> },
-            { title: "จำนวน", dataIndex: "qty", width: 90, align: "right", render: (v) => (v == null ? "-" : comma(Number(v), 3, 2)) },
+            { title: "จำนวน", dataIndex: "qty", width: 90, align: "right", render: (v) => (v == null ? "-" : comma(Number(v), 3, 3)) },
             { title: "หน่วยใน PO", dataIndex: "unit", width: 110 },
             { title: "ราคาใน PO", dataIndex: "price", width: 100, align: "right", render: (v) => (v == null ? "-" : comma(Number(v), 2, 2)) },
             { title: "สินค้าในระบบ", key: "pick", width: 320,

@@ -30,20 +30,8 @@ const FileService = () => {
     const link = document.createElement('a');
     link.href = window.URL.createObjectURL(blob);
     link.target = "_bank";
-    // Extract filename from Content-Disposition header if available
-    // const contentDisposition = response.headers['content-disposition'];
-    // if (contentDisposition) {
-    //   const matches = contentDisposition.match(/filename="(.+)"/);
-    //   if (matches) {
-    //     link.download = matches[1];
-    //   }
-    // }
-    
-    // If Content-Disposition header is not available, use a generic filename
-    // if (!link.download) {
-    //   link.download = 'downloaded-file';
-    // }
-    
+    const name = response.headers["content-disposition"]?.match(/filename\*=UTF-8\x27\x27([^;]+)/i);
+    if (name) link.download = decodeURIComponent(name[1]);
     // Append the link to the document and trigger a click event
     document.body.appendChild(link);
     link.click();

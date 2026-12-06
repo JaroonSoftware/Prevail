@@ -196,13 +196,10 @@ function BillingnoteManage() {
       (a, v) => (a += Number(v?.qty || 0) * Number(v?.price || 0)),
       0,
     );
-    /* ส่วนลด = ผลรวมส่วนลดของใบส่งของ (มาจาก % ที่ใบขาย) แก้ที่ใบวางบิลไม่ได้
-       แถวที่เพิ่งเลือกจากใบส่งของมี dn_discount, ตอนเปิดบิลเดิมใช้ค่าที่ server คำนวณไว้ */
+    // รวมส่วนลดเพียงครั้งเดียวต่อใบส่งของ
     const perDn = new Map();
     newData.forEach((v) => { if (v?.dn_discount != null) perDn.set(v.dncode, Number(v.dn_discount || 0)); });
-    const discount = perDn.size
-      ? [...perDn.values()].reduce((a, x) => a + x, 0)
-      : Number(form.getFieldValue("discount") || 0);
+    const discount = [...perDn.values()].reduce((a, x) => a + x, 0);
     form.setFieldValue("discount", discount);
     const grand_total_price = total_price - discount;
 
@@ -601,7 +598,7 @@ function BillingnoteManage() {
                             controls={false}
                             style={{ textAlignLast: "right" }}
                             disabled
-                            title="ส่วนลดมาจากใบขายสินค้า (แก้ที่ใบวางบิลไม่ได้)"
+                            title="ส่วนลดรวมจากใบส่งของที่เลือก"
                             min={0}
                             onFocus={(e) => {
                               e.target.select();

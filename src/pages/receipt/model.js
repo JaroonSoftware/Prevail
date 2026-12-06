@@ -22,7 +22,7 @@ export const componentsEditable = {
 };
 
 /** get sample column */
-export const accessColumn = ({handleEdit, handleDelete, handleView, handlePrint}) => [
+export const accessColumn = ({handleEdit, handleView, handlePrint}) => [
   {render: (value) => <DocumentLink type="recode" code={value} />,
     title: "เลขที่ใบเสร็จรับเงิน",
     key: "recode",
@@ -97,21 +97,21 @@ export const accessColumn = ({handleEdit, handleDelete, handleView, handlePrint}
               size="small"
             />
         </Badge>
-        <Button
+        <Button disabled={record.active_status === "N" || record.doc_status === "ยกเลิก"}
           icon={<EditOutlined />} 
           className='bn-primary-outline'
           style={{ cursor: "pointer", display: 'flex', alignItems: 'center', justifyContent: 'center'}}
           onClick={(e) => handleEdit(record) }
           size="small"
         />
-        <Button
+        <Button disabled={record.active_status === "N" || record.doc_status === "ยกเลิก"}
           icon={<PrinterOutlined />} 
           className='bn-warning-outline'
           style={{ cursor: "pointer", display: 'flex', alignItems: 'center', justifyContent: 'center'}}
           onClick={(e) => handlePrint(record) }
           size="small"
         />        
-        <ButtonAttachFiles code={record.recode} refs='receipt' showExpire={true} />
+        <ButtonAttachFiles readOnly={record.active_status === "N" || record.doc_status === "ยกเลิก"} code={record.recode} refs='receipt' showExpire={true} />
       </Space>
     ),
   }, 

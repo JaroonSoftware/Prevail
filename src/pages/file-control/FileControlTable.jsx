@@ -9,7 +9,7 @@ import  FileService from "../../service/FileControl.service";
 import { formatFileSize } from "../../utils/util"
 const fileService = FileService();
 
-const FileControlTable = ({ data, onEdit, noExpire, onDelete }) => { 
+const FileControlTable = ({ data, onEdit, noExpire, onDelete, readOnly }) => {
 
 const columns = [
   {
@@ -65,6 +65,7 @@ const columns = [
   }, 
   {
     title: 'ตัวเลือก',
+    hidden: readOnly,
     width: 90,
     fixed: 'right',
     render: ({file_uuid}) => (

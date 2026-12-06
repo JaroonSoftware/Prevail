@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__) . "/common/sales-quantity.php";
 ob_start();
 include_once(dirname(__FILE__, 2) . "/onload.php");
 include_once(dirname(__FILE__, 2) . "/common/fnc-code.php");
@@ -24,6 +25,7 @@ try {
         $rest_json = file_get_contents("php://input");
         $_POST = json_decode($rest_json, true);
         extract($_POST, EXTR_OVERWRITE, "_");
+        check_sales_quantities($conn, $detail, ['sodetail.qty','sodetail.delamount','dndetail.qty','bl_detail.qty']);
 
         // var_dump($_POST);
         // $sql = "insert dnmaster (`dncode`, `dndate`, `cuscode`,`total_price`,`remark`,doc_status,created_by,updated_by) 
@@ -188,8 +190,7 @@ try {
                 die;
             }
         }
-        /* ส่วนลด % จากใบขาย x ยอดก่อน VAT ของใบส่งของนี้ */
-        dn_apply_discount($conn, (string)$dncode);
+        dn_apply_discount($conn, (string)$dncode, $header->discount_pct ?? null);
 
         $conn->commit();
         http_response_code(200);
@@ -198,8 +199,9 @@ try {
         $rest_json = file_get_contents("php://input");
         $_PUT = json_decode($rest_json, true);
         extract($_PUT, EXTR_OVERWRITE, "_");
+        check_sales_quantities($conn, $detail, ['sodetail.qty','sodetail.delamount','dndetail.qty','bl_detail.qty']);
         $header = (object)$header;
-        $lockDn = $conn->prepare("SELECT cuscode, doc_status, issue_status FROM dnmaster WHERE dncode = :d FOR UPDATE");
+        $lockDn = $conn->prepare("SELECT * FROM dnmaster WHERE dncode = :d FOR UPDATE");
         $lockDn->execute(array('d' => $header->dncode));
         $lockedDn = $lockDn->fetch(PDO::FETCH_ASSOC);
         if (!$lockedDn) throw new Exception('ไม่พบใบส่งสินค้า');
@@ -213,7 +215,7 @@ try {
         $linkedBills = $bills->fetchAll(PDO::FETCH_ASSOC);
         foreach ($linkedBills as $bill) {
             $receipt = $conn->prepare("SELECT r.recode, r.doc_status FROM receipt_detail rd JOIN receipt r ON r.recode = rd.recode
-                WHERE rd.blcode = :b ORDER BY r.recode FOR UPDATE");
+                WHERE rd.blcode = :b AND r.active_status='Y' AND r.doc_status<>'ยกเลิก' ORDER BY r.recode FOR UPDATE");
             $receipt->execute(array('b' => $bill['blcode']));
             foreach ($receipt->fetchAll(PDO::FETCH_ASSOC) as $receiptRow) {
                 if (in_array($receiptRow['doc_status'], $blockedStatuses, true)) {
@@ -406,8 +408,7 @@ try {
                 ->execute(array('s' => $socode, 'u' => $action_user, 'code' => $socode));
         }
 
-        /* จำนวน/ราคาเปลี่ยน -> ส่วนลดของใบส่งของคำนวณใหม่ (% เดิมจากใบขาย) */
-        dn_apply_discount($conn, (string)$header->dncode);
+        dn_apply_discount($conn, (string)$header->dncode, $header->discount_pct ?? $lockedDn['discount_pct'] ?? 0);
 
         // Refresh only affected product groups. Other lines may have billing-specific precision.
         $billProducts = $changedProducts;
@@ -437,17 +438,23 @@ try {
         }
         // Keep unpaid receipts consistent with the updated billing totals.
         foreach (array_keys($linkedReceipts) as $recode) {
+            $extra = $conn->prepare("SELECT GREATEST(COALESCE(r.total_discount,0) -
+                (SELECT COALESCE(SUM(rd.discount),0) FROM receipt_detail rd WHERE rd.recode = r.recode),0)
+                FROM receipt r WHERE r.recode = :r");
+            $extra->execute(['r' => $recode]);
+            $extraDiscount = $extra->fetchColumn();
             $conn->prepare("UPDATE receipt_detail rd JOIN bl_master b ON b.blcode = rd.blcode
                 SET rd.total_price = b.total_price, rd.discount = COALESCE(b.discount,0),
                     rd.grand_total_price = b.total_price - COALESCE(b.discount,0)
                 WHERE rd.recode = :r")
                 ->execute(array('r' => $recode));
-            $conn->prepare("UPDATE receipt SET total_price = (SELECT COALESCE(SUM(total_price),0) FROM receipt_detail WHERE recode = :r),
-                total_discount = (SELECT COALESCE(SUM(discount),0) FROM receipt_detail WHERE recode = :r3),
-                grand_total_price = (SELECT COALESCE(SUM(total_price),0) FROM receipt_detail WHERE recode = :r2)
-                    - (SELECT COALESCE(SUM(discount),0) FROM receipt_detail WHERE recode = :r4),
-                updated_date = CURRENT_TIMESTAMP(), updated_by = :u WHERE recode = :code")
-                ->execute(array('r' => $recode, 'r2' => $recode, 'r3' => $recode, 'r4' => $recode, 'u' => $action_user, 'code' => $recode));
+            $conn->prepare("UPDATE receipt r CROSS JOIN (
+                SELECT COALESCE(SUM(total_price),0) AS gross, COALESCE(SUM(discount),0) + :extra AS reduction
+                FROM receipt_detail WHERE recode = :detail
+            ) t SET r.total_price = t.gross, r.total_discount = t.reduction,
+                r.grand_total_price = t.gross - t.reduction,
+                r.updated_date = CURRENT_TIMESTAMP(), r.updated_by = :u WHERE r.recode = :code")
+                ->execute(['detail' => $recode, 'extra' => $extraDiscount, 'u' => $action_user, 'code' => $recode]);
         }
         $conn->commit();
         http_response_code(200);
@@ -460,7 +467,8 @@ try {
         echo json_encode(array("status" => 1, "cancelled_sales_orders" => $cancelledOrders));
     } else  if ($_SERVER["REQUEST_METHOD"] == "GET") {
         $code = $_GET["code"];
-        $sql = "SELECT * ,a.remark,co.county_name,a.doc_status, a.issue_status,a.created_date, a.updated_date,
+        $discountFields = so_discount_ready($conn) ? 'a.discount_pct, a.discount,' : '';
+        $sql = "SELECT *, $discountFields a.remark,co.county_name,a.doc_status, a.issue_status,a.created_date, a.updated_date,
         concat(IFNULL(u.firstname, ''), ' ', IFNULL(u.lastname, '')) as created_by,concat(IFNULL(u2.firstname, ''), ' ', IFNULL(u2.lastname, '')) as updated_by ";
         $sql .= " FROM `dnmaster` as a ";
         $sql .= " left outer join `customer` as c on (a.cuscode)=(c.cuscode)";

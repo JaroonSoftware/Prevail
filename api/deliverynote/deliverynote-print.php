@@ -89,6 +89,8 @@ try {
                 "payment" => null,
                 "county_name" => $first["county_name"],
                 "total_price" => $first["total_price"],
+                "discount_pct" => $first["discount_pct"] ?? 0,
+                "discount" => $first["discount"] ?? 0,
                 "created_name" => $first["created_name"],
             );
 

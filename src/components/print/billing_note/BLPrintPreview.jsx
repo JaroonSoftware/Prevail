@@ -172,13 +172,28 @@ function BLPrintPreview() {
     </div>
   );
 
+  const discount = Number(hData?.discount || 0);
+  const net = Number(hData?.total_price || 0) - discount;
   const ReceiptSummary = () => (
     <>
+      {discount > 0 && [
+        ["ยอดก่อนหักส่วนลด", hData.total_price],
+        ["หักส่วนลดจากใบส่งของ", discount],
+      ].map(([label, value]) => (
+        <Table.Summary.Row key={label}>
+          <Table.Summary.Cell index={0} colSpan={4} align="right">
+            <span style={{ marginRight: 10 }}>{label}</span>
+          </Table.Summary.Cell>
+          <Table.Summary.Cell index={4} align="right">
+            <span style={{ marginRight: 10 }}>{formatBillingNumber(value)}</span>
+          </Table.Summary.Cell>
+        </Table.Summary.Row>
+      ))}
       <Table.Summary.Row>
         <Table.Summary.Cell colSpan={3} className="!align-top !ps-0 !pe-0" style={{ height: 20 }}>
           <Flex style={{ borderTop: "1px solid", borderLeft: "1px solid" }}>
             <Typography.Text className="tx-info" style={{ marginLeft: 10 }} strong>
-              ({billingAmountInWords(hData?.total_price)}).
+              ({billingAmountInWords(net)}).
             </Typography.Text>
           </Flex>
         </Table.Summary.Cell>
@@ -200,7 +215,7 @@ function BLPrintPreview() {
               style={{ marginRight: 10, marginTop: 4, textAlign: "right", width: "100%" }}
               strong
             >
-              {formatBillingNumber(hData?.total_price)}
+              {formatBillingNumber(net)}
             </Typography.Text>
           </Flex>
         </Table.Summary.Cell>

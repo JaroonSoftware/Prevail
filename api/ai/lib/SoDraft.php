@@ -236,6 +236,7 @@ final class SoDraft
         foreach ($doc['orders'] as $oi => $o) {
             $socode = self::nextSocode($conn);
             $decided = $byOrder[$oi] ?? array();
+            check_sales_quantities($conn, $decided, ["sodetail.qty", "ai_so_pending.qty"]);
 
             $total = 0.0;
             foreach ($decided as $d) {

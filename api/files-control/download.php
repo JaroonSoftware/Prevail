@@ -16,7 +16,11 @@ if (isset($_GET['id'])) {
         header('Content-Description: File Transfer');
         // var_dump($ext);
         // var_dump(in_array($ext, array("xlsx", "xls")));
-        if(in_array($ext, array("xlsx", "xls"))){
+        if ($ext === "bin" && $f->ref === "receipt") {
+            header("Content-Type: application/octet-stream");
+            header("X-Content-Type-Options: nosniff");
+            header("Content-Disposition: attachment; filename*=UTF-8\x27\x27" . rawurlencode($f->file_name));
+        } elseif(in_array($ext, array("xlsx", "xls"))){
             header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
             header('Content-Disposition: attachment; filename="' . basename($full_path) . '"');            
         }else{

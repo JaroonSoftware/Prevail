@@ -1,3 +1,5 @@
+import DeliverySummary from "./DeliverySummary";
+import { deliveryAmounts, remainingQuantity } from "../../utils/deliveryAmounts";
 import DocumentNumberPreview from "../../components/DocumentNumberPreview";
 import DocumentLink from "../../components/DocumentLink";
 /* eslint-disable react-hooks/exhaustive-deps */
@@ -145,6 +147,7 @@ function DeliveryNoteManage() {
         setDNCode(dncode);
         form.setFieldsValue({
           ...header,
+          discount_pct: Number(header.discount_pct || 0),
           dndate: dayjs(dndate),
         });
 
@@ -164,7 +167,7 @@ function DeliveryNoteManage() {
         };
         // console.log(ininteial_value);
         setFormDetail(ininteial_value);
-        form.setFieldsValue(ininteial_value);
+        form.setFieldsValue({ ...ininteial_value, discount_pct: 0 });
         form.setFieldValue("vat", "7");
         if (salesOrder) {
           await handleChoosedSO([salesOrder], salesOrder.cuscode);
@@ -185,27 +188,8 @@ function DeliveryNoteManage() {
     return () => {};
   }, []);
 
-  useEffect(() => {
-    if (listDetail) handleSummaryPrice();
-  }, [listDetail]);
-
-  const handleSummaryPrice = () => {
-    const newData = [...listDetail];
-
-    const total_price = newData.reduce(
-      (a, v) =>
-        (a +=
-          Number(v.qty || 0) *
-          Number(v?.price || 0) ),
-      0
-    );
-
-    setFormDetail((state) => ({
-      ...state,
-      total_price,
-    }));
-    // console.log(formDetail)
-  };
+  const percent = Form.useWatch("discount_pct", { form, preserve: true }) ?? 0;
+  const amounts = deliveryAmounts(listDetail, percent);
 
   const checkBillingStatus = async (dncode) => {
     if (!dncode) return;
@@ -245,6 +229,8 @@ function DeliveryNoteManage() {
         const header = {
           ...formDetail,
           dncode: dnCode,
+          discount_pct: v.discount_pct,
+          total_price: amounts.gross,
           dndate: dayjs(form.getFieldValue("dndate")).format("YYYY-MM-DD"),
           remark: form.getFieldValue("remark"),
         };
@@ -334,13 +320,14 @@ function DeliveryNoteManage() {
         sourceCustomerCode ? customerService.get(sourceCustomerCode) : null,
       ]);
       let { data } = res.data;
+      if (config?.action === "create") {
+        data = data.map((row) => ({ ...row, qty: remainingQuantity(row) }))
+          .filter((row) => row.qty > 0);
+        if (!data.length) throw new Error("ไม่พบรายการสินค้าคงเหลือสำหรับออกใบส่งของ");
+      }
       if (sourceCustomerCode) {
         const customer = customerRes.data.header;
         if (!customer) throw new Error("ไม่พบข้อมูลลูกค้าของใบขายสินค้า");
-        data = data
-          .map((row) => ({ ...row, qty: Number(row.qty || 0) - Number(row.delamount || 0) }))
-          .filter((row) => row.qty > 0);
-        if (!data.length) throw new Error("ไม่พบรายการสินค้าคงเหลือสำหรับออกใบส่งของ");
         handleChoosedCustomers(customer);
       }
       setListDetail(data);
@@ -353,6 +340,7 @@ function DeliveryNoteManage() {
       }
       // ตั้งต้นจากวันนัดส่งล่าสุดของใบขาย ผู้ใช้แก้วันที่ในฟอร์มได้ก่อนบันทึก
       if (config?.action === "create") {
+        form.setFieldValue("discount_pct", Number(res.data.header?.discount_pct || 0));
         const deliveryDate = res.data.header?.deldate;
         const defaultDate = deliveryDate && !deliveryDate.startsWith("0000-") && dayjs(deliveryDate).isValid()
           ? dayjs(deliveryDate)
@@ -435,7 +423,6 @@ function DeliveryNoteManage() {
         ...row,
       });
 
-      handleSummaryPrice();
       return newData;
     };
     setListDetail([...newData(row)]);
@@ -563,38 +550,9 @@ function DeliveryNoteManage() {
           locale={{
             emptyText: <span>No data available, please add some data.</span>,
           }}
-          summary={(record) => {
-            return (
-              <>
-                {listDetail.length > 0 && (
-                  <>
-                    <Table.Summary.Row>
-                      <Table.Summary.Cell
-                        index={0}
-                        colSpan={6}
-                      ></Table.Summary.Cell>
-                      <Table.Summary.Cell
-                        index={4}
-                        align="end"
-                        className="!pe-4"
-                      >
-                        Grand Total
-                      </Table.Summary.Cell>
-                      <Table.Summary.Cell
-                        className="!pe-4 text-end border-right-0"
-                        style={{ borderRigth: "0px solid" }}
-                      >
-                        <Typography.Text type="danger">
-                          {comma(Number(formDetail?.total_price || 0))}
-                        </Typography.Text>
-                      </Table.Summary.Cell>
-                      <Table.Summary.Cell>Baht</Table.Summary.Cell>
-                    </Table.Summary.Row>                    
-                  </>
-                )}
-              </>
-            );
-          }}
+          summary={() => listDetail.length > 0 && (
+            <DeliverySummary amounts={amounts} percent={percent} editable />
+          )}
         />
       </Flex>
     </>
@@ -806,7 +764,7 @@ function DeliveryNoteManage() {
           </Col>
           <Col xs={8}>
             <Typography.Text type="secondary">จำนวน</Typography.Text>
-            <InputNumber style={{ width: "100%" }} min={0} value={extra.qty} onChange={(v) => setExtra((e) => ({ ...e, qty: v }))} />
+            <InputNumber style={{ width: "100%" }} min={0} precision={3} step={0.001} value={extra.qty} onChange={(v) => setExtra((e) => ({ ...e, qty: v }))} />
           </Col>
           <Col xs={8}>
             <Typography.Text type="secondary">หน่วย</Typography.Text>
@@ -816,7 +774,7 @@ function DeliveryNoteManage() {
           </Col>
           <Col xs={8}>
             <Typography.Text type="secondary">ราคาต่อหน่วย</Typography.Text>
-            <InputNumber style={{ width: "100%" }} min={0} precision={2} value={extra.price} onChange={(v) => setExtra((e) => ({ ...e, price: v }))} />
+            <InputNumber style={{ width: "100%" }} min={0} precision={3} value={extra.price} onChange={(v) => setExtra((e) => ({ ...e, price: v }))} />
           </Col>
           <Col xs={24}>
             <Divider orientation="left" className="!my-2">

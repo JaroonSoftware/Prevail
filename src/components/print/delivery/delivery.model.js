@@ -44,7 +44,7 @@ export const column = [
     key: "unit",
     dataIndex: "price",
     width: "16%",
-    render: (_, rec) => comma(Number(rec?.price || 0), 2, 2),
+    render: (_, rec) => comma(Number(rec?.price || 0), 3, 3),
   },
   {
     /* "จำนวนเงิน" = จำนวน x ราคา เดิมแสดง price เฉยๆ ซึ่งซ้ำกับคอลัมน์ก่อนหน้า */

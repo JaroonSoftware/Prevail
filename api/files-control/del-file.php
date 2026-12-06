@@ -6,6 +6,7 @@ $conn = $db->connect();
 http_response_code(400);
 if ($_SERVER["REQUEST_METHOD"] == "DELETE"){
     try {
+        $conn->beginTransaction();
         $id = $_GET["id"];
         $sql = "select * from attachments_control where file_uuid = :id";
         $stmt = $conn->prepare($sql); 
@@ -16,6 +17,10 @@ if ($_SERVER["REQUEST_METHOD"] == "DELETE"){
         } 
         $file = (object)($stmt->fetch(PDO::FETCH_ASSOC));
 
+        if (strtolower($file->ref ?? "") === "receipt") {
+            require_once dirname(__DIR__) . "/receipt/workflow.php";
+            re_lock_active($conn, $file->refcode);
+        }
         $sql = "delete from attachments_control where file_uuid = :id";
         $stmt = $conn->prepare($sql); 
         if (!$stmt->execute([ 'id' => $id ])){
@@ -25,6 +30,7 @@ if ($_SERVER["REQUEST_METHOD"] == "DELETE"){
         }
 
         
+        $conn->commit();
         $realPath = upload_resolve($file->file_path);
         if (file_exists($realPath)) {
             // Attempt to delete the file
@@ -44,6 +50,7 @@ if ($_SERVER["REQUEST_METHOD"] == "DELETE"){
         http_response_code(400);
         echo json_encode(array('status' => '0', 'message' => $e->getMessage()));
     } finally {
+        if ($conn->inTransaction()) $conn->rollBack();
         $conn = null;
     }
 } else {

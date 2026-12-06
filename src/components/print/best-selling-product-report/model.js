@@ -61,7 +61,7 @@ const normalizeItem = (item) => {
   const qty = Number(item?.qty || 0);
   const price = Number(item?.price || 0);
   const vatRate = Number(item?.vat || 0);
-  const lineSubtotal = Number(item?.line_subtotal ?? qty * price);
+  const lineSubtotal = Number(item?.line_subtotal ?? qty * price) - Number(item?.line_discount || 0);
   const lineNetTotal = Number(item?.line_net_total ?? lineSubtotal * (1 + vatRate / 100));
   const lineVatAmount = Number(item?.line_vat_amount ?? lineNetTotal - lineSubtotal);
 

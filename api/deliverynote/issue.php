@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__) . "/common/sales-quantity.php";
 ob_start();
 include_once(dirname(__FILE__, 2) . "/onload.php");
 include_once(dirname(__FILE__, 2) . "/common/fnc-code.php");
@@ -30,6 +31,7 @@ try {
             throw new PDOException("Geting data error => $error");
         }
         $detail = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        check_sales_quantities($conn, $detail, ["items_stock.qty"]);
 
         $stock=array();
         $qty=array();

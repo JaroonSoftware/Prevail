@@ -2,7 +2,7 @@ import DocumentLink from "../../DocumentLink";
 /** get items column */
 import { TagItemTypes } from "../../badge-and-tag";
 import { Image } from "antd";
-import { BACKEND_URL_MAIN } from '../../../utils/util';
+import { comma } from '../../../utils/util';
 export const columns = ()=>{
   return [
     {
@@ -30,11 +30,13 @@ export const columns = ()=>{
       title: "จำนวนที่ขาย",
       dataIndex: "qty",
       key: "qty",
+      render: (v) => comma(Number(v || 0), 3, 3),
     },
       {
         title: "จำนวนที่ส่งแล้ว",
         dataIndex: "delamount",
         key: "delamount",
+        render: (v) => comma(Number(v || 0), 3, 3),
       },
     {      
       title: "หน่วย",

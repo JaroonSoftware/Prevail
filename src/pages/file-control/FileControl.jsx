@@ -12,7 +12,7 @@ import { FileControlTable, FileControlForm } from "./file-control";
 
 const fileService = FileService();
 
-export default function FileControl({refs, refcode, title, noExpire=false}){
+export default function FileControl({refs, refcode, title, readOnly=false, noExpire=false}){
     const [documentList, setDocumentList] = useState([]);
     const [formSearch] = Form.useForm();
     const [isOpenUpload, setIsOpenUpload] = useState(false);
@@ -145,7 +145,7 @@ export default function FileControl({refs, refcode, title, noExpire=false}){
           </Form>
         ),
         showArrow: false,
-        extra: isReferent && 
+        extra: isReferent && !readOnly &&
         <Typography.Link 
         style={{lineHeight:1, fontWeight:400}} 
         onClick={()=>{ setIsOpenUpload(true);  }}
@@ -159,6 +159,7 @@ export default function FileControl({refs, refcode, title, noExpire=false}){
         <Collapse defaultActiveKey={(!refs && !refcode) ? ['1'] : null}  items={searchItems} /> 
         <Card bordered={false}>
           <FileControlTable 
+          readOnly={readOnly}
           data={documentList} 
           onEdit={(v)=>{ handleEditFile(v) }} 
           onDelete={(v)=>{ handleDeleteFile(v) }}

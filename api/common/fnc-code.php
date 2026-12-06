@@ -59,8 +59,9 @@ function document_number(PDO $pdo, string $kind, bool $allocate = false): string
     $check = $pdo->prepare("SELECT $kind FROM $table WHERE $kind = :code" . $lock);
     $legacy = $kind === 'socode' ? $pdo->prepare('SELECT dncode FROM dnmaster WHERE dncode = :code' . $lock) : null;
     do {
-        /* เลขรัน 4 หลัก (เดิม 3 หลัก) เช่น IV69110001 — รองรับ 9,999 ใบ/เดือน/ประเภท */
-        $code = $prefix . sprintf('%04d', $number);
+        /* เลขรัน 5 หลัก (เดิม 4 หลัก) เช่น IV691200001 — รองรับ 99,999 ใบ/เดือน/ประเภท
+           เลขต่อจากตัวนับเดิมในตาราง options (ไม่เริ่มนับใหม่) */
+        $code = $prefix . sprintf('%05d', $number);
         $check->execute(array('code' => $code));
         $exists = $check->fetchColumn() !== false;
         if ($legacy) {
@@ -100,7 +101,7 @@ function catalog_document_number(PDO $pdo, bool $allocate = false): string {
     $number = max(1, (int)($row['number'] ?? 0) + 1);
     $check = $pdo->prepare('SELECT catalog_code FROM catalog_master WHERE catalog_code = :code' . $lock);
     do {
-        $code = 'CL' . sprintf('%04d', $number);
+        $code = 'CL' . sprintf('%05d', $number); // แคตตาล็อก 5 หลัก เช่น CL00123
         $check->execute(array('code' => $code));
         $exists = $check->fetchColumn() !== false;
         if ($exists) ++$number;

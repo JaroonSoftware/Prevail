@@ -14,12 +14,11 @@ export const column = deliveryColumn
      ตัดเฉพาะใบขายสินค้า ใบส่งของยังมีคอลัมน์นี้เหมือนเดิม */
   .filter((col) => col.key !== "socode")
   .map((col) => {
-    /* ใบส่งสินค้าแสดงจำนวนเป็น "1.000 Kg." (ทศนิยม 3 + หน่วย) ตามฟอร์มของเขา
-       ใบขายสินค้าใช้ 2 ตำแหน่งไม่มีหน่วยเหมือนเดิม จึงทับกลับตรงนี้ */
+    /* ใบขายแสดงจำนวนสามตำแหน่งโดยไม่ต่อท้ายหน่วย */
     if (col.key === "qty") {
       return {
         ...col,
-        render: (_, rec) => comma(Number(rec?.qty || 0), 2, 2),
+        render: (_, rec) => comma(Number(rec?.qty || 0), 3, 3),
       };
     }
 
@@ -33,7 +32,7 @@ export const column = deliveryColumn
       dataIndex: "price",
       align: "right",
       className: "!pe-3",
-      render: (_, rec) => comma(Number(rec?.price || 0), 2, 2),
+      render: (_, rec) => comma(Number(rec?.price || 0), 3, 3),
     };
     }
 

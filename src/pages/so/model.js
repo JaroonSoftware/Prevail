@@ -184,7 +184,7 @@ export const soViewColumns = [
         align: "right",
         width: 120,
         className: "!pe-3",
-        render: (v) => formatMoney(Number(v || 0), 2),
+        render: (v) => formatMoney(Number(v || 0), 3),
       },
       {
         title: "ราคาขาย",
@@ -193,7 +193,7 @@ export const soViewColumns = [
         align: "right",
         width: 140,
         className: "!pe-3",
-        render: (v) => formatMoney(Number(v || 0), 2),
+        render: (v) => formatMoney(Number(v || 0), 3),
       },
       {
         title: "หน่วยสินค้า",
@@ -271,7 +271,7 @@ export const productColumn = ({handleRemove,handleSelectChange}) => [
     editable: true,
     required: true,
     type:'number',
-    render: (_, rec) => <>{ comma( Number(rec?.qty ||  0),  2, 2 )}</>,
+    render: (_, rec) => <>{ comma(Number(rec?.qty || 0), 3, 3)}</>,
   },
   {
     title: "ราคาขาย",
@@ -283,7 +283,7 @@ export const productColumn = ({handleRemove,handleSelectChange}) => [
     editable: true,
     required: true,
     type:'number',
-    render: (_, rec) => <>{ comma( Number(rec?.price ||  0),  2, 2 )}</>,
+    render: (_, rec) => <>{ comma(Number(rec?.price || 0), 3, 3)}</>,
   },
   {
     title: "หน่วยสินค้า",
@@ -359,6 +359,7 @@ export const columnsParametersEditableWithDrag = (handleEditCell, optionsItems, 
           optionsItems,
           optionsStcode,
           childProps: {
+            ...(colItem.dataIndex === "qty" ? { precision: 3, step: 0.001 } : {}),
             handleAddRow,
           },
         };
@@ -385,6 +386,7 @@ export const columnsParametersEditable = (handleEditCell, optionsItems, optionsS
           optionsItems,
           optionsStcode,
           childProps: {
+            ...(colItem.dataIndex === "qty" ? { precision: 3, step: 0.001 } : {}),
             handleAddRow, // ส่งไปให้ EditableCell ผ่าน childProps
           },
         };

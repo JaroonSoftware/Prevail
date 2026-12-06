@@ -281,7 +281,7 @@ export default function SOView() {
         <Table size="small" rowKey="pending_id" dataSource={pending} pagination={false} columns={[
           { title: 'ลำดับใน PO', dataIndex: 'seq' }, { title: 'ข้อความรอจับคู่', dataIndex: 'raw_name' },
           { title: 'รหัสใน PO', dataIndex: 'raw_code', render: (v) => v || '-' },
-          { title: 'จำนวน', dataIndex: 'qty' }, { title: 'หน่วย', dataIndex: 'unit' }
+          { title: 'จำนวน', dataIndex: 'qty', render: (v) => v == null ? '-' : formatMoney(Number(v), 3) }, { title: 'หน่วย', dataIndex: 'unit' }
         ]} />
       </>}
       <AuditInfo data={master} style={{ marginBottom: 8 }} />

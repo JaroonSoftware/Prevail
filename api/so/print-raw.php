@@ -243,8 +243,9 @@ try {
     ============================================================================ */
     $W_NO   = 4;
     $W_CODE = 10;
-    $W_NAME = 26;
-    $W_QTY  = 8;
+    $W_QTY  = 9;
+    foreach ($details as $line) $W_QTY = max($W_QTY, strlen(money($line["qty"] ?? 0, 3)));
+    $W_NAME = 34 - $W_QTY;
     $W_UNIT = 6;
     $W_PRC  = 9;
     $W_AMT  = 11;
@@ -276,7 +277,7 @@ try {
             padl((string) ($i + 1), $W_NO) . ' ' .
             padr(enc($d['stcode'] ?? ''), $W_CODE) . ' ' .
             padr($nameLines[0], $W_NAME) . ' ' .
-            padl(money($qty), $W_QTY) . ' ' .
+            padl(money($qty, 3), $W_QTY) . ' ' .
             padc(enc($d['unit'] ?? ''), $W_UNIT) . ' ' .
             padl(money($price), $W_PRC) . ' ' .
             padl(money($amt), $W_AMT);

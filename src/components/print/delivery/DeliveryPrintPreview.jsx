@@ -13,6 +13,7 @@ import { Button, message, Modal } from "antd";
 import thaiBahtText from "thai-baht-text";
 import dayjs from "dayjs";
 import { comma, formatMoney } from "../../../utils/util";
+import { roundBaht } from "../../../utils/deliveryAmounts";
 import { PiPrinterFill } from "react-icons/pi";
 import { LoadingOutlined } from "@ant-design/icons";
 import { Spin } from "antd";
@@ -138,25 +139,26 @@ export default function DeliveryPrintPreview(props) {
       currentGroup.rows.push(row);
     });
 
-    let currentPageRows = [];
     let pageIndex = 0;
     let rowNo = 1;
-
-    const pushPage = () => {
-      if (currentPageRows.length === 0) return;
-      out.push({ rows: currentPageRows, pageIndex });
-      pageIndex += 1;
-      currentPageRows = [];
-    };
-
-    groups.forEach((group) => {
+    const subtotal = list.reduce((sum, row) => sum + Number(row.qty) * Number(row.price), 0);
+    let runningTotal = 0;
+    let allocatedDiscount = 0;
+    groups.forEach((group, groupIndex) => {
       const groupRows = group.rows;
-      const groupTotal = groupRows.reduce(
+      const previousTotal = roundBaht(runningTotal);
+      runningTotal += groupRows.reduce(
         (sum, row) => sum + Number(row?.qty || 0) * Number(row?.price || 0),
         0,
       );
 
-      pushPage();
+      const groupTotal = roundBaht(roundBaht(runningTotal) - previousTotal);
+      // One delivery discount is shared across all sales-order summaries.
+      const discountToDate = groupIndex === groups.length - 1
+        ? dnDiscount
+        : roundBaht(subtotal ? dnDiscount * runningTotal / subtotal : 0);
+      const groupDiscount = roundBaht(discountToDate - allocatedDiscount);
+      allocatedDiscount = discountToDate;
 
       let remainingRows = [...groupRows];
       /* แบ่งหน้าให้เฉลี่ยเท่าๆ กัน (ไม่มีหน้าที่เหลือแถวเดียว)
@@ -168,7 +170,10 @@ export default function DeliveryPrintPreview(props) {
       let pagesLeft = groupRows.length <= lastCap ? 1 : 1 + Math.ceil((groupRows.length - lastCap) / ROWS_PER_PAGE);
       while (remainingRows.length > 0) {
         const isSummaryPage = pagesLeft <= 1;
-        const chunkSize = isSummaryPage ? remainingRows.length : Math.ceil(remainingRows.length / pagesLeft);
+        const laterCapacity = lastCap + (pagesLeft - 2) * ROWS_PER_PAGE;
+        const chunkSize = isSummaryPage ? remainingRows.length : Math.max(
+          Math.ceil(remainingRows.length / pagesLeft), remainingRows.length - laterCapacity
+        );
         pagesLeft -= 1;
         const chunk = remainingRows.slice(0, chunkSize);
         remainingRows = remainingRows.slice(chunkSize);
@@ -185,6 +190,7 @@ export default function DeliveryPrintPreview(props) {
           pageIndex,
           showGroupSummary: isSummaryPage,
           groupTotal,
+          groupDiscount,
           socode: group.soCode,
         });
         pageIndex += 1;
@@ -300,7 +306,7 @@ export default function DeliveryPrintPreview(props) {
               <td className="dnf-r">
                 {`${comma(qty, 3, 3)} ${r?.unit || ""}`.trim()}
               </td>
-              <td className="dnf-r">{comma(price, 2, 2)}</td>
+              <td className="dnf-r">{comma(price, 3, 3)}</td>
               <td className="dnf-r">{comma(qty * price, 2, 2)}</td>
             </tr>
           );
@@ -310,11 +316,10 @@ export default function DeliveryPrintPreview(props) {
   );
 
   /* ---------- ส่วนท้าย (เฉพาะหน้าสุดท้ายของแต่ละใบขาย) ---------- */
-  const SheetFoot = ({ total }) => (
+  const SheetFoot = ({ total, discount }) => (
     <>
       <div className="dnf-rule" />
       {dnDiscount > 0 ? (
-        /* ส่วนลด % จากใบขาย (คำนวณจากยอดใบส่งของนี้) */
         <>
           <div className="dnf-total">
             <span></span><span>รวมเงิน</span>
@@ -322,12 +327,12 @@ export default function DeliveryPrintPreview(props) {
           </div>
           <div className="dnf-total">
             <span></span><span>ส่วนลด {Number(hData?.discount_pct || 0)}%</span>
-            <span className="dnf-total-amt">{formatMoney(dnDiscount, 2, 2)}</span>
+            <span className="dnf-total-amt">{formatMoney(discount, 2)}</span>
           </div>
           <div className="dnf-total">
-            <span>({thaiBahtText((total || 0) - dnDiscount, 2, 2)}).</span>
+            <span>({thaiBahtText(roundBaht(total - discount)) || "ศูนย์บาทถ้วน"}).</span>
             <span>รวมเป็นเงิน</span>
-            <span className="dnf-total-amt">{formatMoney((total || 0) - dnDiscount, 2, 2)}</span>
+            <span className="dnf-total-amt">{formatMoney(roundBaht(total - discount), 2)}</span>
           </div>
         </>
       ) : (
@@ -367,7 +372,7 @@ export default function DeliveryPrintPreview(props) {
                   <SheetTable rows={p.rows} />
                 </div>
                 {p.showGroupSummary ? (
-                  <SheetFoot total={p.groupTotal} />
+                  <SheetFoot total={p.groupTotal} discount={p.groupDiscount} />
                 ) : (
                   /* หน้ากลางของใบขายที่ยาวหลายหน้า ปิดท้ายด้วยเส้นประเฉยๆ */
                   <div className="dnf-rule" />

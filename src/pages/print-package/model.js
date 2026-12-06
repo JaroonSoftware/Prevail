@@ -150,7 +150,7 @@ export const productColumn = ({ handleRemove, handleSelectChange }) => [
     align: "right",
     className: "!pe-3",
     required: true,
-    render: (_, rec) => <>{comma(Number(rec?.qty || 0), 2, 2)}</>,
+    render: (_, rec) => <>{comma(Number(rec?.qty || 0), 3, 3)}</>,
   },
   {
     title: "ราคาขาย",
@@ -296,7 +296,7 @@ export const productColumnInCollape = () => [
     width: "10%",
     align: "right",
     className: "!pe-3",
-    render: (_, rec) => <>{comma(Number(rec?.qty || 0), 2, 2)}</>,
+    render: (_, rec) => <>{comma(Number(rec?.qty || 0), 3, 3)}</>,
   },
   {
     /* แก้ได้เฉพาะแถวที่ "ยังไม่ปริ้นหน้าถุง" (ดูเงื่อนไขใน columnsParametersEditable)

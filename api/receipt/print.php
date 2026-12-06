@@ -17,7 +17,7 @@ try {
         $sql = "SELECT i.* ,a.*,c.* ";
         $sql .= " FROM `receipt` as a left outer join customer as c on (a.cuscode=c.cuscode) ";
         $sql .= " inner join ivmaster as i on (a.ivcode=i.ivcode) ";
-        $sql .= " where a.recode = :code";
+        $sql .= " where a.active_status='Y' AND a.doc_status<>'ยกเลิก' AND a.recode = :code";
 
         $stmt = $conn->prepare($sql);
         if (!$stmt->execute(['code' => $code])) {
@@ -32,7 +32,7 @@ try {
         $sql .= " inner join ivmaster as i on (a.ivcode=i.ivcode) ";
         $sql .= " inner join ivdetail as d on (a.ivcode=d.ivcode) ";
         $sql .= " inner join items as s on (d.stcode=s.stcode) ";
-        $sql .= " where a.recode = :code";
+        $sql .= " where a.active_status='Y' AND a.doc_status<>'ยกเลิก' AND a.recode = :code";
         $sql .= " order by s.seq";
 
         $stmt = $conn->prepare($sql);

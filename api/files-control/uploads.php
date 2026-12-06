@@ -16,7 +16,17 @@ try {
     // echo http_response_code();
     // return;
     if ($_SERVER["REQUEST_METHOD"] == "POST") {  
-        extract($_POST, EXTR_OVERWRITE, "_");  
+        $ref = $_POST["ref"] ?? "";
+        $refcode = $_POST["refcode"] ?? "";
+        $action = $_POST["action"] ?? "";
+        $data = $_POST["data"] ?? "{}";
+        require_once dirname(__DIR__) . "/receipt/workflow.php";
+        if (strtolower($ref) === "receipt") re_lock_active($conn, $refcode);
+        if ($action === "edit") {
+            $uuid = json_decode($data,true)["file_uuid"] ?? "";
+            $original = re_query($conn, "SELECT ref,refcode FROM attachments_control WHERE file_uuid=?", [$uuid])->fetch(PDO::FETCH_ASSOC);
+            if (strtolower($original["ref"] ?? "") === "receipt") re_lock_active($conn, $original["refcode"]);
+        }
         $FILE_REQUIRED = array("image/jpg", "image/png", "image/jpeg");    
         $pofile = str_replace("/", "", $ref ?? "name grroup");
         $pathDocument = $pofile . "//";

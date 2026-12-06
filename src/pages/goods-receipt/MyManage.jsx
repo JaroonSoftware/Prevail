@@ -2,6 +2,7 @@ import DocumentNumberPreview from "../../components/DocumentNumberPreview";
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useEffect, useState } from "react";
 import {
+  Alert,
   Button,
   DatePicker,
   Form,
@@ -19,6 +20,7 @@ import { SaveFilled, SearchOutlined } from "@ant-design/icons";
 import ModalSupplier from "../../components/modal/supplier/ModalSupplier";
 
 import {
+  receiptViewColumns,
   goodsreceiptForm,
   columnsParametersEditable,
   componentsEditable,
@@ -31,9 +33,9 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import { RiDeleteBin5Line } from "react-icons/ri";
 import { LuPackageSearch } from "react-icons/lu";
-import { LuPrinter } from "react-icons/lu";
+
 const opservice = OptionService();
-const quservice = GoodsReceiptService();
+const grService = GoodsReceiptService();
 
 const gotoFrom = "/goods-receipt";
 const dateFormat = 'DD/MM/YYYY';
@@ -47,8 +49,11 @@ function GoodsReceiptManage() {
   /** Modal handle */
   const [openSupplier, setOpenSupplier] = useState(false);
   const [openProduct, setOpenProduct] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
 
   /** GoodsReceipt state */
+  const creating = config?.action === "create";
   const [poCode, setPoCode] = useState(null);
 
   /** Detail Data State */
@@ -66,9 +71,11 @@ function GoodsReceiptManage() {
   useEffect(() => {
     const initial = async () => {
       if (config?.action !== "create") {
-        const res = await quservice
-          .get(config?.code)
-          .catch((error) => message.error("get GoodsReceipt data fail."));
+        const res = await grService.get(config?.code).catch((error) => {
+          message.error(error?.response?.data?.message || "โหลดใบรับสินค้าไม่สำเร็จ");
+          return null;
+        });
+        if (!res) return;
         const {
           data: { header, detail },
         } = res.data;
@@ -82,7 +89,7 @@ function GoodsReceiptManage() {
         // handleChoosedSupplier(head);
       } else {
         const { data: code } = (
-          await quservice.code().catch((e) => {
+          await grService.code().catch((e) => {
             message.error("get GoodsReceipt code fail.");
           })
         ).data;
@@ -108,7 +115,7 @@ function GoodsReceiptManage() {
   }, []);
 
   useEffect(() => {
-    if (listDetail) handleSummaryPrice();
+    if (creating && listDetail) handleSummaryPrice();
   }, [listDetail]);
 
   const handleSummaryPrice = () => {
@@ -201,9 +208,7 @@ function GoodsReceiptManage() {
         const parm = { header, detail };
         // console.log(parm)
         
-        const actions =
-          config?.action !== "create" ? quservice.update : quservice.create;
-        actions(parm)
+        grService.create(parm)
           .then((r) => {
             const savedDocument = r?.data?.data?.document_code || r?.data?.data?.catalog_code;
             handleClose().then((r) => {
@@ -229,9 +234,21 @@ function GoodsReceiptManage() {
     console.clear();
   };
 
-  const handlePrint = () => {
-    const newWindow = window.open("", "_blank");
-    newWindow.location.href = `/quo-print/${formDetail.quotcode}`;
+  const cancelled = formDetail.active_status === "N";
+  const started = formDetail.doc_status !== "รอชั่งสินค้า" || Number(formDetail.labels_used) > 0;
+  const confirmCancel = async () => {
+    if (cancelling || started || cancelled || !formDetail.can_cancel) return;
+    setCancelling(true);
+    try {
+      await grService.cancel(poCode);
+      setConfirmOpen(false);
+      message.success("ยกเลิกใบรับสินค้า " + poCode + " และปรับยอดใบสั่งซื้อแล้ว");
+      navigate(gotoFrom, { replace: true });
+    } catch (err) {
+      message.error(err?.response?.data?.message || "ยกเลิกใบรับสินค้าไม่สำเร็จ");
+    } finally {
+      setCancelling(false);
+    }
   };
 
   const handleDelete = (code) => {
@@ -379,12 +396,12 @@ function GoodsReceiptManage() {
     <>
       <Flex className="width-100" vertical gap={4}>
         <Table
-          title={() => TitleTable}
-          components={componentsEditable}
+          title={creating ? () => TitleTable : undefined}
+          components={creating ? componentsEditable : undefined}
           rowClassName={() => "editable-row"}          
           bordered
           dataSource={listDetail}
-          columns={prodcolumns}
+          columns={creating ? prodcolumns : receiptViewColumns(unitOption)}
           pagination={false}
           rowKey="code"
           scroll={{ x: "max-content" }}
@@ -424,15 +441,9 @@ function GoodsReceiptManage() {
       </Col>
       <Col span={12} style={{ paddingInline: 0 }}>
         <Flex gap={4} justify="end">
-          {!!formDetail.quotcode && (
-            <Button
-              icon={<LuPrinter />}
-              onClick={() => {
-                handlePrint();
-              }}
-              className="bn-center !bg-orange-400 !text-white !border-transparent"
-            >
-              PRINT QUOTATION{" "}
+          {!creating && poCode && !cancelled && formDetail.can_cancel && (
+            <Button type="primary" danger disabled={started} onClick={() => setConfirmOpen(true)}>
+              ยกเลิกใบรับสินค้า
             </Button>
           )}
         </Flex>
@@ -478,7 +489,29 @@ function GoodsReceiptManage() {
       <div id="goodsreceipt-manage" className="px-0 sm:px-0 md:px-8 lg:px-8">
         <Space direction="vertical" className="flex gap-4">
           {SectionTop}
-          <Form
+          <Modal
+            open={confirmOpen}
+            title={"ยกเลิกใบรับสินค้า " + poCode + " หรือไม่"}
+            okText="ยืนยันยกเลิกใบรับสินค้า"
+            okButtonProps={{ danger: true }}
+            cancelText="กลับ"
+            cancelButtonProps={{ disabled: cancelling }}
+            confirmLoading={cancelling}
+            onOk={confirmCancel}
+            onCancel={() => { if (!cancelling) setConfirmOpen(false); }}
+          >
+            ระบบจะหักจำนวนที่รับในใบนี้ออกจากยอดรับสะสมของใบสั่งซื้อที่เกี่ยวข้อง
+            และนำรายการออกจากคิวบาร์โค้ด ใบรับสินค้าจะยังดูย้อนหลังได้
+          </Modal>
+          {!creating && poCode && (cancelled ? (
+            <Alert showIcon type="warning" message="ยกเลิกใบรับสินค้าแล้ว"
+              description={["ผู้ยกเลิก " + (formDetail.updated_name || "-"), formDetail.updated_date && dayjs(formDetail.updated_date).format("DD/MM/YYYY HH:mm")].filter(Boolean).join(" · ")} />
+          ) : started ? (
+            <Alert showIcon type="info" message="เริ่มชั่งสินค้าหรือออกบาร์โค้ดแล้ว จึงยกเลิกใบรับสินค้าไม่ได้" />
+          ) : !formDetail.can_cancel ? (
+            <Alert showIcon type="info" message="บัญชีนี้ไม่มีสิทธิ์ยกเลิกใบรับสินค้า" />
+          ) : null)}
+          <Form disabled={!creating}
             form={form}
             layout="vertical"
             className="width-100"

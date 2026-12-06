@@ -5,12 +5,11 @@ import "../../assets/styles/banks.css"
 // import { Typography } from "antd"; 
 // import { Popconfirm, Button } from "antd";
 import { Tooltip } from "antd";
-// import { EditOutlined, QuestionCircleOutlined, DeleteOutlined } from "@ant-design/icons"; 
 
 import { TagGoodsReceiptStatus } from "../../components/badge-and-tag";
 import { EditableRow, EditableCell } from "../../components/table/TableEditAble";
 import dayjs from 'dayjs';
-import { EditOutlined } from "@ant-design/icons";
+import { EyeOutlined } from "@ant-design/icons";
 import { comma } from '../../utils/util';
 
 /** export component for edit table */
@@ -19,7 +18,7 @@ export const componentsEditable = {
 };
 
 /** get sample column */
-export const accessColumn = ({handleEdit, handleDelete, handleView, handlePrint}) => [
+export const accessColumn = ({handleEdit}) => [
   {render: (value) => <DocumentLink type="grcode" code={value} />,
     title: "รหัสใบรับสินค้า",
     key: "grcode",
@@ -37,14 +36,14 @@ export const accessColumn = ({handleEdit, handleDelete, handleView, handlePrint}
     render: (v) => dayjs(v).format("DD/MM/YYYY"),
   },
   {
-    title: "รหัสลูกค้า",
+    title: "รหัสผู้ขาย",
     dataIndex: "supcode",
     key: "supcode",
     width: 120,
     sorter: (a, b) => (a.supcode).localeCompare(b.supcode),
   },
   {
-    title: "ชื่อลูกค้า",
+    title: "ชื่อผู้ขาย",
     dataIndex: "supname",
     key: "supname", 
     sorter: (a, b) => (a.supname).localeCompare(b.supname),
@@ -81,21 +80,13 @@ export const accessColumn = ({handleEdit, handleDelete, handleView, handlePrint}
     render: (text, record) => (
       <Space >
         <Button
-          icon={<EditOutlined />} 
+          title="ดูรายละเอียดใบรับสินค้า" icon={<EyeOutlined />}
           className='bn-primary-outline'
           style={{ cursor: "pointer", display: 'flex', alignItems: 'center', justifyContent: 'center'}}
           onClick={(e) => handleEdit(record) }
           size="small"
         />
         
-        {/* <Button
-          icon={<PrinterOutlined />} 
-          className='bn-warning-outline'
-          style={{ cursor: "pointer", display: 'flex', alignItems: 'center', justifyContent: 'center'}}
-          onClick={(e) => handlePrint(record) }
-          size="small"
-        />         */}
-        {/* <ButtonAttachFiles code={record.srcode} refs='Sample Request' showExpire={true} /> */}
       </Space>
     ),
   }, 
@@ -145,7 +136,7 @@ export const productColumn = ({handleRemove},optionsItems) => [
     align: "right",
     className: "!pe-3",
     type:'number',
-    render: (_, rec) => <>{ comma( Number(rec?.buyprice ||  0),  2, 2 )}</>,
+    render: (_, rec) => <>{ comma( Number(rec?.price ?? rec?.buyprice ?? 0),  2, 2 )}</>,
   },  
   {
     title: "หน่วยสินค้า",
@@ -156,18 +147,18 @@ export const productColumn = ({handleRemove},optionsItems) => [
       type:'select',    
       optionsItems,
       render: (v) => {
-        return optionsItems?.find( f  => f.value === v )?.label
+        return optionsItems?.find( f  => f.value === v )?.label ?? v
       },
   },
   {
     title: "จำนวนที่สั่ง",
-    dataIndex: "qty",
-    key: "qty", 
+    dataIndex: "ordered_qty",
+    key: "ordered_qty",
     width: "10%",
     align: "right",
     className: "!pe-3",
     type:'number',
-    render: (_, rec) => <>{ comma( Number(rec?.qty ||  0),  2, 2 )}</>,
+    render: (_, rec) => <>{ comma( Number(rec?.ordered_qty ?? rec?.qty_buy ?? rec?.qty ?? 0),  2, 2 )}</>,
   },  
   {
     title: "จำนวนที่รับแล้ว",
@@ -220,7 +211,7 @@ export const columnsParametersEditable = (handleEditCell,optionsItems,{handleRem
             // console.log(record);
             let prop = {};
             if( col?.type === 'number' && col.dataIndex === 'qty' )
-              prop = { max:Number((record?.qty) || 0)};
+              prop = { max:Number((record?.qty_buy ?? record?.qty) || 0)};
             return {
               record,
               editable: col.editable,
@@ -236,6 +227,14 @@ export const columnsParametersEditable = (handleEditCell,optionsItems,{handleRem
       };
   }); 
 }
+export const receiptViewColumns = (units) => productColumn({}, units)
+  .filter((col) => col.key !== "operation")
+  .map((col) => {
+    if (col.key === "qty") return { ...col, title: "จำนวนรับในใบนี้", editable: false, onCell: undefined };
+    if (col.key === "recamount") return { ...col, title: "ยอดรับสะสมปัจจุบัน" };
+    return col;
+  });
+
 export const goodsreceiptForm = {
   grcode: null,
   grdate: null,

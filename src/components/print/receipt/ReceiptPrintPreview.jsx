@@ -1,6 +1,7 @@
 import "../print-font.css";
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useEffect, useState, useRef } from "react";
+import { flushSync } from "react-dom";
 import { useParams } from "react-router-dom";
 // import ReactDOMServer from "react-dom/server";
 import { useReactToPrint } from "react-to-print";
@@ -11,7 +12,8 @@ import { Button, Flex, Table, Typography, message, Row, Col } from "antd";
 import { column } from "./receipt.model";
 import thaiBahtText from "thai-baht-text";
 import dayjs from "dayjs";
-import { formatDocumentNumber } from "../../../utils/util";
+import { comma } from "../../../utils/util";
+import { roundBaht } from "../../../utils/deliveryAmounts";
 import { PiPrinterFill } from "react-icons/pi";
 import { LoadingOutlined } from "@ant-design/icons";
 import { Spin } from "antd";
@@ -36,7 +38,25 @@ function ReceiptPrintPreview() {
 
   const columnDesc = column;
 
-  const [loading] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const printCurrentReceipt = async () => {
+    setLoading(true);
+    try {
+      const { header, detail } = (await reservice.get(code)).data.data;
+      flushSync(() => {
+        setHData(header);
+        setDetails(detail);
+      });
+      if (header.active_status !== "N" && header.doc_status !== "ยกเลิก") {
+        handlePrint(null, () => componentRef.current);
+      }
+    } catch {
+      message.error("ตรวจสอบสถานะใบเสร็จก่อนพิมพ์ไม่สำเร็จ กรุณาลองใหม่");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleAfterPrint = () => {
     // setNewPageContent([]);
@@ -130,9 +150,20 @@ function ReceiptPrintPreview() {
     );
   };
 
-  const ReceiptSummary = (rec) => {
+  const discount = Number(hData?.total_discount ?? hData?.discount ?? 0);
+  const net = roundBaht(Number(hData?.grand_total_price ?? (Number(hData?.total_price || 0) - discount)));
+  const ReceiptSummary = () => {
     return (
       <>
+        {discount > 0 && [
+          ["ยอดก่อนหักส่วนลด", Number(hData.total_price)],
+          ["หักส่วนลดรวม", discount],
+        ].map(([label, amount]) => (
+          <Table.Summary.Row key={label}>
+            <Table.Summary.Cell index={0} align="right">{label}</Table.Summary.Cell>
+            <Table.Summary.Cell index={1} align="right">{comma(amount, 2, 2)}</Table.Summary.Cell>
+          </Table.Summary.Row>
+        ))}
         <Table.Summary.Row style={{}}>
           <Table.Summary.Cell
             colSpan={1}
@@ -151,7 +182,7 @@ function ReceiptPrintPreview() {
                 style={{ marginLeft: 10, marginTop: 4 }}
                 strong
               >
-                ({thaiBahtText(hData?.total_price || 0, 2, 2)}).
+                ({thaiBahtText(net) || "ศูนย์บาทถ้วน"}).
               </Typography.Text>
             </Flex>
           </Table.Summary.Cell>
@@ -169,7 +200,7 @@ function ReceiptPrintPreview() {
                 style={{ marginLeft: 10, marginTop: 4 }}
                 strong
               >
-                {formatDocumentNumber(hData?.total_price)}
+                ยอดสุทธิ {comma(net, 2, 2)}
               </Typography.Text>
             </Flex>
           </Table.Summary.Cell>
@@ -257,7 +288,7 @@ function ReceiptPrintPreview() {
           dataSource={details}
           columns={columnDesc}
           pagination={false}
-          rowKey="stcode"
+          rowKey={(row) => row.blcode || row.ivcode || row.stcode}
           bordered={false}
           locale={{
             emptyText: <span>No data available, please add some data.</span>,
@@ -289,6 +320,8 @@ function ReceiptPrintPreview() {
     );
   };
 
+  if (hData?.active_status === "N" || hData?.doc_status === "ยกเลิก") return <p>ใบเสร็จนี้ถูกยกเลิกแล้ว ไม่สามารถพิมพ์ได้</p>;
+
   return (
     <>
       {/* <Spin spinning={loading} indicator={<LoadingOutlined style={{ fontSize: 24, }} spin />} fullscreen /> */}
@@ -297,10 +330,9 @@ function ReceiptPrintPreview() {
         <div className="title-preview">
           <Button
             className="bn-center  bg-blue-400"
-            // onClick={() => { handleCheckMultiPages() }}
-            onClick={() => {
-              handlePrint(null, () => componentRef.current);
-            }}
+            disabled={!hData.recode}
+            loading={loading}
+            onClick={printCurrentReceipt}
             icon={<PiPrinterFill style={{ fontSize: "1.1rem" }} />}
           >
             PRINT

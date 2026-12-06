@@ -8,6 +8,7 @@ import DocumentLink from "../../components/DocumentLink";
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Alert, Button, Card, Flex, Select, Space, Table, Tag, Typography, Upload, message } from "antd";
+import { describeError } from "../../utils/errorThai";
 import { InboxOutlined, LoadingOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 
@@ -55,12 +56,21 @@ function AiSoImport() {
     patchJob(job.uid, { state: "queued" });
     queue.current = queue.current.then(async () => {
       patchJob(job.uid, { state: "reading" });
+      const t0 = Date.now();
       try {
         const res = await aiService.importFile(job.file);
         const data = res?.data?.data;
         patchJob(job.uid, { state: data?.need_customer ? "need_customer" : "done", data, file: null });
       } catch (err) {
-        patchJob(job.uid, { state: "error", file: null, error: err?.response?.data?.message || err?.message || "ประมวลผลไม่สำเร็จ" });
+        // บอกสาเหตุเป็นภาษาไทย + เวลาที่รอ (ล้มทันที = เน็ต/เซิร์ฟเวอร์ไม่ตอบ, ล้มหลังรอนาน = เซิร์ฟเวอร์ตัดการเชื่อมต่อเพราะอ่านไฟล์นานเกิน)
+        const secs = Math.round((Date.now() - t0) / 1000);
+        let reason = describeError(err) || "ประมวลผลไม่สำเร็จ";
+        if (!err?.response && err?.code !== "ECONNABORTED") {
+          reason = secs < 15
+            ? "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ — ตรวจอินเทอร์เน็ต หรือเซิร์ฟเวอร์อาจปิด/รีสตาร์ทอยู่ แล้วลองใหม่"
+            : `เซิร์ฟเวอร์ตัดการเชื่อมต่อหลังรอ ${secs} วินาที — ไฟล์อาจใหญ่/หลายหน้าเกินไป ลองแยกไฟล์ให้เล็กลง หรือแจ้งผู้ดูแลระบบตรวจ timeout ของเซิร์ฟเวอร์`;
+        }
+        patchJob(job.uid, { state: "error", file: null, error: `${reason} (รอ ${secs} วินาที)` });
       }
     });
   };

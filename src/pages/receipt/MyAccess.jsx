@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 
 import { Card } from "antd";
 import { Collapse, Form, Flex, Row, Col, Space } from "antd";
-import { Input, Button, Table, message, DatePicker, Typography } from "antd";
+import { Input, Select, Button, Table, message, DatePicker, Typography } from "antd";
 import {
   SearchOutlined,
   ClearOutlined,
@@ -82,7 +82,9 @@ const MyAccess = () => {
       </Row>
       <Row gutter={[8, 8]}>
         <Col xs={24} sm={8} md={12} lg={12} xl={12}>
-          {/* Ignore */}
+          <Form.Item label="สถานะเอกสาร" name="receipt_filter" initialValue="active">
+            <Select options={[{ value: "active", label: "ใช้งาน" }, { value: "cancelled", label: "ยกเลิก" }, { value: "all", label: "ทั้งหมด" }]} />
+          </Form.Item>
         </Col>
         <Col xs={24} sm={8} md={12} lg={12} xl={12}>
           <Flex justify="flex-end" gap={8}>
@@ -219,21 +221,6 @@ const MyAccess = () => {
     });
   };
 
-  const handleDelete = (data) => {
-    // startLoading();
-    reService
-      .deleted(data?.quotcode)
-      .then((_) => {
-        const tmp = accessData.filter((d) => d.quotcode !== data?.quotcode);
-
-        setAccessData([...tmp]);
-      })
-      .catch((err) => {
-        console.log(err);
-        message.error("Request error!");
-      });
-  };
-
   const handlePrint = (code) => { 
     const url = `/re-print/${code.recode}`;
     const newWindow = window.open('', url, url);
@@ -247,7 +234,7 @@ const MyAccess = () => {
     });
   }
 
-  const column = accessColumn({ handleEdit, handleDelete, handlePrint, handleView });
+  const column = accessColumn({ handleEdit, handlePrint, handleView });
 
   const handleTableChange = (pagination) => {
     const nextPagination = {

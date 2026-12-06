@@ -190,9 +190,8 @@ export default function SOPrintPreview() {
             <tr key={`${r?.stcode || "row"}-${r?.__rowNo ?? i}`}>
               <td className="dnf-c">{r?.__rowNo ?? i + 1}</td>
               <td className="dnf-l">{r?.stname}</td>
-              {/* ใบขายสินค้าแสดงจำนวน 2 ตำแหน่ง ไม่มีหน่วย (ต่างจากใบส่งสินค้า) */}
-              <td className="dnf-r">{comma(qty, 2, 2)}</td>
-              <td className="dnf-r">{comma(price, 2, 2)}</td>
+              <td className="dnf-r">{comma(qty, 3, 3)}</td>
+              <td className="dnf-r">{comma(price, 3, 3)}</td>
               <td className="dnf-r">{comma(qty * price, 2, 2)}</td>
             </tr>
           );

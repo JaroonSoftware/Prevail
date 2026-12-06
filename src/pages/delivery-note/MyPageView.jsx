@@ -14,7 +14,8 @@ import DeliveryNoteService from "../../service/DeliveryNote.service";
 import BillingNoteService from "../../service/BillingNote.Service";
 
 import { TagDeliveryNoteStatus } from "../../components/badge-and-tag";
-import { formatMoney } from "../../utils/util";
+import DeliverySummary from "./DeliverySummary";
+import { deliveryAmounts } from "../../utils/deliveryAmounts";
 import { soViewColumns } from "./model";
 import useConfirm from "../../store/hook/use-confirm.hook";
 import AuditInfo from "../../components/AuditInfo";
@@ -55,7 +56,7 @@ export default function DeliveryNoteView() {
         });
 
         buildMasterItems(header || {});
-        buildDetailItems(detail || []);
+        buildDetailItems(detail || [], header);
         buildLastUpdateInfo(header || {});
 
         // ตรวจสอบสถานะการออกใบวางบิล
@@ -168,7 +169,8 @@ export default function DeliveryNoteView() {
       }
   };
 
-  const buildDetailItems = (detail = []) => {
+  const buildDetailItems = (detail, header) => {
+    const percent = Number(header?.discount_pct || 0);
     const data = Array.isArray(detail) ? detail : [];
 
     const tableNode = (
@@ -177,29 +179,12 @@ export default function DeliveryNoteView() {
         dataSource={data}
         columns={soViewColumns}
         pagination={false}
-        rowKey={(r) => r?.stcode ?? r?.id ?? r?.key ?? r?.seq}
+        rowKey={(r) => r?.code ?? r?.id ?? r?.key ?? r?.seq}
         scroll={{ x: "max-content" }}
         size="small"
-        summary={(pageData) => {
-          const totalNet = (pageData || []).reduce((sum, r) => {
-            const base = Number(r?.qty || 0) * Number(r?.price || 0);
-            const net = base * (1 + Number(r?.vat || 0) / 100);
-            return sum + net;
-          }, 0);
-          return (
-            <Table.Summary.Row>
-              <Table.Summary.Cell index={0} colSpan={7}></Table.Summary.Cell>
-              <Table.Summary.Cell index={1} align="end" className="!pe-2">
-                Grand Total
-              </Table.Summary.Cell>
-              <Table.Summary.Cell index={2} align="right" className="!pe-2">
-                <Typography.Text type="danger">
-                  {formatMoney(totalNet, 2)}
-                </Typography.Text>
-              </Table.Summary.Cell>
-            </Table.Summary.Row>
-          );
-        }}
+        summary={() => (
+          <DeliverySummary amounts={deliveryAmounts(data, percent, header?.discount)} percent={percent} />
+        )}
       />
     );
 

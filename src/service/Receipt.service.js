@@ -9,13 +9,19 @@ const API_URL = {
   
 const ReceiptService = () => { 
   
-  const create = (parm = {}, config = {}) => api.post(`${API_URL.API_MANAGE}`, parm, config);
+  const create = (payload, files) => {
+    const body = new FormData();
+    body.append("payload", JSON.stringify(payload));
+    body.append("file_count", String(files.length));
+    files.forEach((file) => body.append("files[]", file.originFileObj || file));
+    return api.post(API_URL.API_MANAGE, body);
+  };
   const update = (parm = {}, config = {}) => api.put(`${API_URL.API_MANAGE}`, parm, config);
-  const deleted = (code, config = {}) => api.delete(`${API_URL.API_MANAGE}?code=${code}`, config);
-  const get = (code, config = {}) => api.get(`${API_URL.API_MANAGE}?code=${code}`, config);
+  const cancel = (code, config = {}) => api.delete(`${API_URL.API_MANAGE}?code=${encodeURIComponent(code)}`, config);
+  const get = (code, config = {}) => api.get(`${API_URL.API_MANAGE}?code=${encodeURIComponent(code)}`, config);
 
   const code = (config = {}) => api.get(`${API_URL.API_GETCODE}`, config);
-  const getprint = (code, config = {}) => api.get(`${API_URL.API_PRINT}?code=${code}`, config);
+  const getprint = (code, config = {}) => api.get(`${API_URL.API_PRINT}?code=${encodeURIComponent(code)}`, config);
   
   // const search = (parm = {}, config = {}) => api.post(`${API_URL.API_GETMASTER}`, parm);
   const search = (parm = {}, config = {}) => api.post(`${API_URL.API_SEARCH}`, parm, {...config, cancle: true});
@@ -23,7 +29,7 @@ const ReceiptService = () => {
   return {
     create,
     update,
-    deleted,
+    cancel,
     get, 
 
     code,

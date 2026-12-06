@@ -7,7 +7,7 @@ import { FileControl } from '../../../pages/file-control/file-control';
 
 
 
-const ButtonAttachFiles = ( {code, refs, showExpire, close = undefined } ) => {
+const ButtonAttachFiles = ( {code, refs, showExpire, readOnly = false, close = undefined } ) => {
     const [open, setOpen] = useState(false);
     return (
         <>
@@ -19,7 +19,7 @@ const ButtonAttachFiles = ( {code, refs, showExpire, close = undefined } ) => {
                 size="small"
             />
             <Drawer title="Upload" placement="right" size="large" open={open} onClose={()=>{ setOpen(false); !!close && close(); }} > 
-                { open && (<FileControl title={`แนบไฟล์ สำหรับ Code : `} refcode = {code} refs={refs} noExpire={showExpire ||  true} />)} 
+                { open && (<FileControl readOnly={readOnly} title={`แนบไฟล์ สำหรับ Code : `} refcode = {code} refs={refs} noExpire={showExpire ||  true} />)}
             </Drawer>
         </>
     );

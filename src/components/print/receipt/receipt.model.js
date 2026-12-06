@@ -1,6 +1,4 @@
-// import { Typography } from "antd";
-// import { comma } from "../../../utils/util";
-// import dayjs from 'dayjs';
+import { comma } from "../../../utils/util";
 export const column = [
  
   {
@@ -13,18 +11,20 @@ export const column = [
     width: "15%",
     key: "ivcode",
     dataIndex: "ivcode",
+    render: (code, row) => row.blcode || code,
   },
 
   {
     title: (
       <div style={{ textAlign: "center" ,borderBottom: "1px solid" }}>
-        เงินคงค้าง
+        จำนวนเงินก่อนหักส่วนลด
       </div>
     ),
-    align: "left",
+    align: "right",
     width: "10%",
-    key: "",
-    dataIndex: "",
+    key: "total_price",
+    dataIndex: "total_price",
+    render: (amount) => amount == null ? "" : comma(Number(amount), 2, 2),
     onCell: () => ({
       style: {
         borderRight: "1px solid ",

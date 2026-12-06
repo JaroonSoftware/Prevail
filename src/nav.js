@@ -180,11 +180,12 @@ let _nav = [
     to: "/purchase-order", english: "Purchase Order",
     hiddenRoles: ["พนักงานขาย","พนักงานส่งสินค้า"],
   },
-  // {
-  //   title: "ใบรับสินค้า",
-  //   icon: <FileDoneOutlined className="nav-ico"/>, 
-  //   to: "/goods-receipt",
-  // },  
+  {
+    title: "ใบรับสินค้า",
+    icon: <FileTextFilled className="nav-ico" />,
+    to: "/goods-receipt", english: "Goods Receipt",
+    hiddenRoles: ["พนักงานขาย","พนักงานส่งสินค้า"],
+  },
   {
     title: "ข้อมูลผู้ขาย",
     icon: <BsShop className="nav-ico" />,
@@ -242,4 +243,5 @@ let _nav = [
  
 ];
 
-export default _nav;
+// Apply visibility before resolving saved shortcuts, including recent menus.
+export default _nav.filter((item) => !item.hidden);

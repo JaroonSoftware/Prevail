@@ -2,6 +2,7 @@
 ob_start();
 include_once(dirname(__FILE__, 2) . "/onload.php");
 include_once(dirname(__FILE__, 2) . "/common/fnc-code.php");
+require_once dirname(__DIR__) . "/common/discount.php";
 
 $db = new DbConnect;
 $conn = $db->connect();
@@ -37,7 +38,8 @@ try {
         }
         $data = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        $source = $conn->prepare('SELECT socode, deldate FROM somaster WHERE socode = :socode');
+        $rate = so_discount_ready($conn) ? 'discount_pct' : '0';
+        $source = $conn->prepare("SELECT socode, deldate, $rate AS discount_pct FROM somaster WHERE socode = :socode");
         $source->execute(['socode' => $detail[0]['socode'] ?? '']);
         $header = $source->fetch(PDO::FETCH_ASSOC) ?: null;
 

@@ -107,6 +107,7 @@ try {
                 /* ต้องคิดแบบทศนิยม: % ของ PHP เป็น modulo จำนวนเต็ม
                    ทำให้ qty 0.30 / ถุงละ 1.00 ได้ 0 % 1 = 0 -> ไม่เกิดถุงเลย */
                 $qty_f    = (float) $val['qty'];
+                check_sales_quantities($conn, [$val], ["package_barcode.so_weight", "package_barcode.sup_weight"]);
 
                 // Use only the sales-order snapshot; reprints use existing barcode rows.
                 $pack_f = (float)($val['packing_weight'] ?? 0);
@@ -125,8 +126,8 @@ try {
                     /* ใช้ bindValue: bindParam ต้องรับตัวแปรแบบ by-reference
                        ส่งค่าที่ได้จากฟังก์ชันตรงๆ จะ fatal ใน PHP 8
                        และ number_format ต้องไม่ใส่ , คั่นหลักพัน ไม่งั้น insert เพี้ยน */
-                    $stmt->bindValue(":so_weight", number_format($qty_f, 2, '.', ''), PDO::PARAM_STR);
-                    $stmt->bindValue(":sup_weight", number_format($pack_f, 2, '.', ''), PDO::PARAM_STR);
+                    $stmt->bindValue(":so_weight", number_format($qty_f, 3, '.', ''), PDO::PARAM_STR);
+                    $stmt->bindValue(":sup_weight", number_format($pack_f, 3, '.', ''), PDO::PARAM_STR);
                     $stmt->bindValue(":socode", $val['socode'], PDO::PARAM_STR);
                     $stmt->bindValue(":stcode", $val['stcode'], PDO::PARAM_STR);
 
@@ -140,7 +141,7 @@ try {
                     $package_id = str_pad($newId, 10, "0", STR_PAD_LEFT);
 
                     $listbarcode[$ind][$count]['stcode'] = $val['stcode'];
-                    $listbarcode[$ind][$count]['sup_weight'] = number_format($pack_f, 2, '.', '');
+                    $listbarcode[$ind][$count]['sup_weight'] = number_format($pack_f, 3, '.', '');
                     $listbarcode[$ind][$count]['package_id'] = $package_id;
                     $listbarcode[$ind][$count]['stname'] = $val['stname'];
                     $listbarcode[$ind][$count]['socode'] = $val['socode'];
@@ -152,7 +153,7 @@ try {
                 }
 
                 /* เทียบกับ epsilon กันปัญหาปัดเศษของ float */
-                if ($remain > 0.0001) {
+                if ($remain > 0) {
                     $sql = "INSERT INTO package_barcode
                     (so_weight,sup_weight, socode, stcode, created_date)
                     VALUES(:so_weight,:sup_weight, :socode, :stcode, current_timestamp())";
@@ -160,8 +161,8 @@ try {
                     $stmt = $conn->prepare($sql);
                     if (!$stmt) throw new PDOException("Insert data error => {$conn->errorInfo()}");
 
-                    $stmt->bindValue(":so_weight", number_format($qty_f, 2, '.', ''), PDO::PARAM_STR);
-                    $stmt->bindValue(":sup_weight", number_format($remain, 2, '.', ''), PDO::PARAM_STR);
+                    $stmt->bindValue(":so_weight", number_format($qty_f, 3, '.', ''), PDO::PARAM_STR);
+                    $stmt->bindValue(":sup_weight", number_format($remain, 3, '.', ''), PDO::PARAM_STR);
                     $stmt->bindValue(":socode", $val['socode'], PDO::PARAM_STR);
                     $stmt->bindValue(":stcode", $val['stcode'], PDO::PARAM_STR);
 
@@ -176,7 +177,7 @@ try {
                     $package_id = str_pad($newId, 10, "0", STR_PAD_LEFT);
 
                     $listbarcode[$ind][$count]['stcode'] = $val['stcode'];
-                    $listbarcode[$ind][$count]['sup_weight'] = number_format($remain, 2, '.', '');
+                    $listbarcode[$ind][$count]['sup_weight'] = number_format($remain, 3, '.', '');
                     $listbarcode[$ind][$count]['package_id'] = $package_id;
                     $listbarcode[$ind][$count]['stname'] = $val['stname'];
                     $listbarcode[$ind][$count]['socode'] = $val['socode'];

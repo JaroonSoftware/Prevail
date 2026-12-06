@@ -1,3 +1,4 @@
+import { CancelReceipt, CancelledNotice, ReceiptFiles, isCancelled } from "./ReceiptActions";
 import DocumentNumberPreview from "../../components/DocumentNumberPreview";
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useEffect, useState } from "react";
@@ -6,11 +7,10 @@ import {
   DatePicker,
   Form,
   Input,
-  Modal,
   Typography,
   message,
 } from "antd";
-import { Card, Col, Divider, Flex, Row, Space, Table, InputNumber, Select } from "antd";
+import { Card, Col, Divider, Flex, Row, Space, Table, InputNumber } from "antd";
 
 import OptionService from "../../service/Options.service";
 import ReceiptService from "../../service/Receipt.service";
@@ -36,7 +36,6 @@ import { ButtonBack } from "../../components/button";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { RiDeleteBin5Line } from "react-icons/ri";
-import { LuPrinter } from "react-icons/lu";
 import { LuPackageSearch } from "react-icons/lu";
 import AuditInfo from "../../components/AuditInfo";
 const opservice = OptionService();
@@ -59,6 +58,9 @@ function ReceiptManage() {
   const [openPayment, setOpenPayment] = useState(false);
 
   /** Receipt state */
+  const creating = config?.action === "create";
+  const [files, setFiles] = useState([]);
+  const [saving, setSaving] = useState(false);
   const [reCode, setRECode] = useState(null);
 
   /** Detail Data State */
@@ -67,7 +69,6 @@ function ReceiptManage() {
   const [formDetail, setFormDetail] = useState(DEFALUT_CHECK_RECEIPT);
 
   /** ส่วนลดท้ายบิล เลือกได้ทั้ง % และจำนวนเงิน (บาท) */
-  const [discountMode, setDiscountMode] = useState("baht"); // "percent" | "baht"
   const [discountValue, setDiscountValue] = useState(0);
 
   const cardStyle = {
@@ -93,7 +94,6 @@ function ReceiptManage() {
         const billDiscount = (detail || []).reduce(
           (a, v) => a + Number(v?.discount || 0), 0
         );
-        setDiscountMode("baht");
         setDiscountValue(
           Math.max(Number(header?.discount || 0) - billDiscount, 0)
         );
@@ -119,6 +119,7 @@ function ReceiptManage() {
         };
 
         setFormDetail(ininteial_value);
+        form.setFieldValue("redate", ininteial_value.redate);
 
       }
     };
@@ -129,7 +130,7 @@ function ReceiptManage() {
 
   useEffect(() => {
     if (listDetail) handleSummaryPrice();
-  }, [listDetail, discountMode, discountValue]);
+  }, [listDetail, discountValue]);
 
   const handleSummaryPrice = () => {
     const newData = [...listDetail];
@@ -145,11 +146,7 @@ function ReceiptManage() {
       0
     );
 
-    // ส่วนลดท้ายบิล แบบ % หรือ จำนวนเงิน
-    const extraDiscount =
-      discountMode === "percent"
-        ? (total_price * Number(discountValue || 0)) / 100
-        : Number(discountValue || 0);
+    const extraDiscount = Number(discountValue || 0);
 
     const discount = billDiscount + extraDiscount;
     const grand_total_price = total_price - discount;
@@ -227,45 +224,25 @@ function ReceiptManage() {
     console.log(val);
   };
 
-  const handleConfirm = () => {
-    form
-      .validateFields()
-      .then((v) => {
-        const header = {
-          ...formDetail,
-          recode: reCode,
-          redate: dayjs(form.getFieldValue("redate")).format("YYYY-MM-DD"),
-          remark: form.getFieldValue("remark"),
-          total_price: formDetail.total_price,
-          discount: formDetail.discount,
-          grand_total_price: formDetail.grand_total_price,
-        };
-
-        // console.log(formDetail)
-        const detail = listDetail;
-
-        const parm = { header, detail };
-        // console.log(parm)
-        const actions =
-          config?.action !== "create" ? reservice.update : reservice.create;
-        actions(parm)
-          .then((r) => {
-            const savedDocument = r?.data?.data?.document_code || r?.data?.data?.catalog_code;
-            handleClose().then((r) => {
-              message.success(savedDocument ? `บันทึกเอกสาร ${savedDocument} สำเร็จ` : ("Request Receipt success."));
-            });
-          })
-          .catch((err) => {
-            message.error("Request Receipt fail.");
-            console.warn(err);
-          });
-      })
-      .catch((err) => {
-        Modal.error({
-          title: "This is an error message",
-          content: "Please enter require data",
-        });
-      });
+  const handleConfirm = async () => {
+    if (saving || isCancelled(formDetail)) return;
+    if (creating && !files.length) return message.warning("กรุณาแนบไฟล์อย่างน้อย 1 ไฟล์");
+    if (!listDetail.length) return message.warning("กรุณาเลือกใบวางบิล");
+    setSaving(true);
+    try {
+      await form.validateFields();
+      const header = { ...formDetail, recode: reCode,
+        redate: dayjs(form.getFieldValue("redate")).format("YYYY-MM-DD"),
+        remark: form.getFieldValue("remark") };
+      const payload = { header, detail: listDetail };
+      const res = creating ? await reservice.create(payload, files) : await reservice.update(payload);
+      message.success("บันทึกใบเสร็จ " + (res.data.data.document_code || reCode) + " สำเร็จ");
+      await handleClose();
+    } catch (err) {
+      message.error(err.response?.data?.message || err.thaiMessage || "บันทึกใบเสร็จไม่สำเร็จ กรุณาตรวจสอบข้อมูลและไฟล์แนบ");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleClose = async () => {
@@ -274,10 +251,6 @@ function ReceiptManage() {
     // console.clear();
   };
 
-  const handlePrint = () => {
-    const newWindow = window.open("", "_blank");
-    newWindow.location.href = `/receipt/${formDetail.recode}`;
-  };
 
   const handleDelete = (blcode) => {
     const itemDetail = [...listDetail];
@@ -351,6 +324,7 @@ function ReceiptManage() {
                   <Button
                     type="primary"
                     icon={<SearchOutlined />}
+                    aria-label="เลือกลูกค้า"
                     onClick={() => setOpenCustomers(true)}
                     style={{ minWidth: 40 }}
                   ></Button>
@@ -431,13 +405,14 @@ function ReceiptManage() {
       <Col span={12} style={{ paddingInline: 0 }}>
         <Flex justify="end">
           <Button
+            disabled={!creating}
             icon={<LuPackageSearch style={{ fontSize: "1.2rem" }} />}
             className="bn-center justify-center bn-primary-outline"
             onClick={() => {
               setOpenBilling(true);
             }}
           >
-            Choose Billing
+            เลือกใบวางบิล
           </Button>
         </Flex>
       </Col>
@@ -480,7 +455,7 @@ function ReceiptManage() {
           dataSource={listDetail}
           columns={prodcolumns}
           pagination={false}
-          rowKey="stcode"
+          rowKey="blcode"
           scroll={{ x: "max-content" }}
           locale={{
             emptyText: <span>No data available, please add some data.</span>,
@@ -526,30 +501,7 @@ function ReceiptManage() {
                         className="!pe-4 text-end"
                         style={{ borderRigth: "0px solid" }}
                       >
-                        <Flex gap={6} justify="end" align="center">
-                          <InputNumber
-                            size="small"
-                            min={0}
-                            max={discountMode === "percent" ? 100 : undefined}
-                            controls={false}
-                            style={{ width: 100 }}
-                            value={discountValue}
-                            disabled
-                            title="ส่วนลดกรอกที่ใบขายสินค้าเท่านั้น"
-                            onChange={(v) => setDiscountValue(Number(v || 0))}
-                          />
-                          <Select
-                            size="small"
-                            style={{ width: 78 }}
-                            value={discountMode}
-                            disabled
-                            onChange={(v) => setDiscountMode(v)}
-                            options={[
-                              { value: "percent", label: "%" },
-                              { value: "baht", label: "บาท" },
-                            ]}
-                          />
-                        </Flex>
+                        {formatMoney(Number(formDetail?.discount || 0), 2)}
                       </Table.Summary.Cell>
                       <Table.Summary.Cell>Baht</Table.Summary.Cell>
                     </Table.Summary.Row>
@@ -603,83 +555,27 @@ function ReceiptManage() {
 
   ///** button */
 
-  const SectionTop = (
-    <Row
-      gutter={[{ xs: 32, sm: 32, md: 32, lg: 12, xl: 12 }, 8]}
-      className="m-0"
-    >
-      <Col span={12} className="p-0">
-        <Flex gap={4} justify="start">
-          <ButtonBack target={gotoFrom} />
-        </Flex>
-      </Col>
-      <Col span={12} style={{ paddingInline: 0 }}>
-        <Flex gap={4} justify="end">
-          <Button
-            className="bn-center justify-center"
-            icon={<SaveFilled style={{ fontSize: "1rem" }} />}
-            type="primary"
-            style={{ width: "9.5rem" }}
-            onClick={() => {
-              handleConfirm();
-            }}
-          >
-            Save
-          </Button>
-        </Flex>
-      </Col>
-      <Col span={12} style={{ paddingInline: 0 }}>
-        <Flex gap={4} justify="end">
-          {!!formDetail.ivcod && (
-            <Button
-              icon={<LuPrinter />}
-              onClick={() => {
-                handlePrint();
-              }}
-              className="bn-center !bg-orange-400 !text-white !border-transparent"
-            >
-              PRINT QUOTATION{" "}
-            </Button>
-          )}
-        </Flex>
-      </Col>
-    </Row>
-  );
-
-  const SectionBottom = (
-    <Row
-      gutter={[{ xs: 32, sm: 32, md: 32, lg: 12, xl: 12 }, 8]}
-      className="m-0"
-    >
-      <Col span={12} className="p-0">
-        <Flex gap={4} justify="start">
-          <ButtonBack target={gotoFrom} />
-        </Flex>
-      </Col>
-      <Col span={12} style={{ paddingInline: 0 }}>
-        <Flex gap={4} justify="end">
-          <Button
-            className="bn-center justify-center"
-            icon={<SaveFilled style={{ fontSize: "1rem" }} />}
-            type="primary"
-            style={{ width: "9.5rem" }}
-            onClick={() => {
-              handleConfirm();
-            }}
-          >
-            Save
-          </Button>
-        </Flex>
-      </Col>
-    </Row>
+  const actions = (top) => (
+    <Flex justify="space-between" align="center" wrap gap={8}>
+      <ButtonBack target={gotoFrom} />
+      <Space wrap>
+        {top && !creating && <CancelReceipt receipt={formDetail} onCancelled={handleClose} />}
+        {!isCancelled(formDetail) && (
+          <Button aria-label="บันทึก" type="primary" icon={<SaveFilled />} loading={saving}
+            disabled={creating && !files.length} onClick={handleConfirm}>บันทึก</Button>
+        )}
+      </Space>
+    </Flex>
   );
 
   return (
     <div className="goodsreceipt-manage">
       <div id="goodsreceipt-manage" className="px-0 sm:px-0 md:px-8 lg:px-8">
         <Space direction="vertical" className="flex gap-4">
-          {SectionTop}
-          <Form
+          {actions(true)}
+          <CancelledNotice receipt={formDetail} />
+          {creating && <ReceiptFiles files={files} onChange={setFiles} disabled={saving} />}
+          <Form disabled={saving || isCancelled(formDetail)}
             form={form}
             layout="vertical"
             className="width-100"
@@ -762,7 +658,7 @@ function ReceiptManage() {
               </Row>
             </Card>
           </Form>
-          {SectionBottom}
+          {actions(false)}
         </Space>
       </div>
 

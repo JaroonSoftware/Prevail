@@ -1,3 +1,4 @@
+import { remainingQuantity } from "../../../utils/deliveryAmounts";
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, {useState, useEffect} from 'react';
 import { Modal, Card, Table, message, Form, Spin } from "antd";
@@ -61,7 +62,7 @@ export default function ModalDN({show, close,cuscode, values, selected}) {
             kind_name:m.kind_name,
             price: Number(m?.price || 0),
             cost: Number(m?.amtprice || 0),
-            qty: Number(m?.qty-m?.delamount || 0),
+            qty: remainingQuantity(m),
             delamount:m.delamount,
             unit:m.unit,
             discount:m.discount,

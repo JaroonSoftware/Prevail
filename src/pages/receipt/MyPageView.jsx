@@ -1,3 +1,4 @@
+import { CancelReceipt, CancelledNotice, isCancelled } from "./ReceiptActions";
 import DocumentLink from "../../components/DocumentLink";
 /* eslint-disable react-hooks/exhaustive-deps */
 /* eslint-disable no-unused-vars */
@@ -364,7 +365,8 @@ export default function ReceiptView() {
       align="center"
       style={{ display: "flex", justifyContent: "end" }}
     >
-      <Button
+      <CancelReceipt receipt={master} onCancelled={loadReceiptData} />
+      <Button disabled={isCancelled(master)}
         icon={<PrinterOutlined />}
         onClick={handlePrint}
         className="bn-center bn-warning-outline"
@@ -411,6 +413,7 @@ export default function ReceiptView() {
           </Col>
         </Row>
 
+        <CancelledNotice receipt={master} />
         <AuditInfo data={master} style={{ marginBottom: 8 }} />
         <Descriptions
           bordered
@@ -435,7 +438,7 @@ export default function ReceiptView() {
             onClick={handlePayment}
             className="bn-center bn-success-outline"
             disabled={
-              paymentData.reduce((s, r) => s + Number(r?.paid_amount || 0), 0) >=
+              isCancelled(master) || paymentData.reduce((s, r) => s + Number(r?.paid_amount || 0), 0) >=
               Number(master?.grand_total_price ?? master?.total_price ?? master?.price ?? 0)
             }
           >

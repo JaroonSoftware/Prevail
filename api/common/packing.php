@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/catalog-date.php';
+require_once __DIR__ . '/sales-quantity.php';
 // Packing sizes use the sales quantity unit, never an assumed kilogram unit.
 function packing_schema_ready(PDO $conn): bool {
     static $ready = null;
@@ -19,12 +20,12 @@ function packing_value($value): ?string {
     return number_format((float)$value, 2, '.', '');
 }
 function packing_split($qty, $pack): array {
-    $pack = packing_value($pack);
-    if ($pack === null) throw new Exception('Packing size is required.');
-    $qty = packing_value($qty);
-    if ($qty === null) throw new Exception('Quantity is required.');
-    $q = (int)round((float)$qty * 100); $p = (int)round((float)$pack * 100);
-    $full = intdiv($q, $p); $remain = (float)(($q % $p) / 100);
+    // The last bag (or a single unsplit bag) can contain one thousandth of a unit.
+    $q = sales_quantity_milli($qty);
+    $p = sales_quantity_milli($pack);
+    if ($p <= 0) throw new Exception('Packing size is required.');
+    if ($q <= 0) throw new Exception('Quantity is required.');
+    $full = intdiv($q, $p); $remain = (float)(($q % $p) / 1000);
     if ($full + ($remain > 0 ? 1 : 0) > 10000) throw new Exception('Too many bags (maximum 10000 per item).');
     return [$full, $remain];
 }
