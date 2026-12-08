@@ -27,6 +27,7 @@ import OptionService from "../../service/Options.service";
 import { Authenticate } from "../../service/Authenticate.service";
 import { SaveFilled, SearchOutlined } from "@ant-design/icons";
 import ModalCustomers from "../../components/modal/customers/ModalCustomers";
+import CustomerService from "../../service/Customer.Service";
 import { ModalDeliverynoteBilling } from "../../components/modal/delivery-note-for-billing";
 
 import {
@@ -49,7 +50,7 @@ const blservice = BillingNoteService();
 const opservice = OptionService();
 const authService = Authenticate();
 
-const gotoFrom = "/billing";
+const defaultGotoFrom = "/billing";
 const dateFormat = "DD/MM/YYYY";
 
 const getBillingRowKey = (item) => (
@@ -115,6 +116,8 @@ function BillingnoteManage() {
   const location = useLocation();
 
   const { config } = location.state || { config: null };
+  /* เปิดมาจากหน้าอื่น (เช่น รายงานลูกค้ารอออกใบวางบิล) -> ปุ่มย้อนกลับ/หลังบันทึก กลับไปหน้านั้น */
+  const gotoFrom = config?.from || defaultGotoFrom;
   const [form] = Form.useForm();
 
   const isSalesman = authService.getType() !== "พนักงานขาย";
@@ -178,6 +181,14 @@ function BillingnoteManage() {
         form.setFieldValue("discount", 0);
         form.setFieldValue("payment", "เงินสด");
         form.setFieldValue("duedate", dayjs(new Date()));
+        /* เปิดจากรายงานลูกค้ารอออกใบวางบิล: เลือกลูกค้าให้เลย */
+        if (config?.cuscode) {
+          try {
+            const cr = await CustomerService().get(config.cuscode);
+            const cus = cr?.data?.header;
+            if (cus) handleChoosedCustomers(cus);
+          } catch (e) { /* ผู้ใช้เลือกลูกค้าเองได้ */ }
+        }
       }
     };
 

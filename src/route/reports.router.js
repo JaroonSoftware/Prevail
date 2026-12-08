@@ -12,11 +12,13 @@ import { ProfitByProductCustomerReport } from "../pages/reports/profit-by-produc
 import { SalesByCustomerReport } from "../pages/reports/sales-by-customer-report";
 import { OutstandingByCustomerReport } from "../pages/reports/outstanding-by-customer-report";
 
+import PendingBillingReport from "../pages/reports/pending-billing-report/MyReport";
 import LegacyImport from "../pages/legacy-import/LegacyImport";
 import SalesHistoryCustomerReport from "../pages/reports/sales-history-customer-report/MyReport";
 
 export const ReportRouter = (
   <>
+    <Route path="/pending-billing-report" element={<PendingBillingReport />} />
     <Route path="/legacy-import" element={<LegacyImport />} />
     <Route path="/sales-history-customer-report" element={<SalesHistoryCustomerReport />} />
     <Route path="/so-by-product-report" element={<SalesHistoryCustomerReport mode="product" />} />

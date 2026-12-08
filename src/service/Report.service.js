@@ -8,7 +8,7 @@ const API_URL = {
   API_GETFRUIT: `/reports/fruit/search.php`,
   API_GETCURRY: `/reports/curry/search.php`,
   API_GETSALESBYPRODUCT: `/reports/sales-by-product/search.php`,
-  API_GETSALESBYCUSTOMER: `/reports/sales-by-product/search.php`,
+  API_GETSALESBYCUSTOMER: `/reports/sales-by-customer/search.php`,
   API_GETPROFITBYPRODUCTCUSTOMER: `/reports/profit-by-product-customer/search.php`,
   API_GETOUTSTANDINGBYCUSTOMER: `/reports/outstanding-by-customer/search.php`,
 };

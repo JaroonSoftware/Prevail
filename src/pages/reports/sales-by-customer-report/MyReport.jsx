@@ -123,7 +123,7 @@ const SalesByCustomerReport = () => {
   const reportTotals = useMemo(() => buildCustomerTotals(customerRows), [customerRows]);
 
   const totalSoCount = useMemo(
-    () => new Set(listDetail.map((item) => item?.socode).filter(Boolean)).size,
+    () => new Set(listDetail.map((item) => item?.dncode || item?.socode).filter(Boolean)).size,
     [listDetail]
   );
 
@@ -226,7 +226,7 @@ const SalesByCustomerReport = () => {
                   </span>
                 </Typography.Title>
                 <Typography.Text type="secondary">
-                  สรุปยอดขายจากใบขายสินค้าแยกตามลูกค้า พร้อมจำนวนบิล ปริมาณขาย และยอดสุทธิ
+                  สรุปยอดขายจากใบส่งของแยกตามลูกค้า (ตามวันที่ใบส่งของ) พร้อมจำนวนบิล ปริมาณขาย และยอดสุทธิ
                 </Typography.Text>
               </div>
               <Form
@@ -326,7 +326,7 @@ const SalesByCustomerReport = () => {
                   <div style={{ textAlign: "right" }}>
                     <div>หน้า : 1</div>
                     <div>จำนวนลูกค้า : {customerRows.length}</div>
-                    <div>จำนวนใบขายสินค้า : {totalSoCount}</div>
+                    <div>จำนวนใบส่งของ : {totalSoCount}</div>
                   </div>
                 </Flex>
 

@@ -104,7 +104,7 @@ function SalesByCustomerPrintPreview() {
             {reportTitle}
           </Typography.Text>
           <Typography.Text className="dry-report-title-subtitle">
-            สรุปยอดขายแยกตามลูกค้าจากใบขายสินค้า | โหมด{modeLabel} | ช่วงวันที่ {selectedDateLabel}
+            สรุปยอดขายแยกตามลูกค้าจากใบส่งของ | โหมด{modeLabel} | ช่วงวันที่ {selectedDateLabel}
           </Typography.Text>
           <Typography.Text className="dry-report-page-counter">
             หน้า {pageNumber} / {reportPages.length}

@@ -102,8 +102,8 @@ export const buildCustomerSummary = (listDetail = [], options = {}) => {
 
     const current = accumulator[groupKey];
 
-    if (item?.socode) {
-      current.invoiceCodes.add(item.socode);
+    if (item?.dncode || item?.socode) {
+      current.invoiceCodes.add(item.dncode || item.socode);
     }
 
     current.totalQty += item.qty;

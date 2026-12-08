@@ -164,6 +164,12 @@ let _nav = [
     hiddenRoles: ["จัดซื้อ","พนักงานส่งสินค้า"],
   },
   {
+    title: "รายงานลูกค้ารอออกใบวางบิล",
+    icon: <WalletOutlined className="nav-ico" />,
+    to: "/pending-billing-report", english: "Pending Billing by Customer",
+    hiddenRoles: ["จัดซื้อ","พนักงานส่งสินค้า"],
+  },
+  {
     title: "รายงานค้างจ่ายตามลูกค้า",
     icon: <WalletOutlined className="nav-ico" />,
     to: "/outstanding-by-customer-report", english: "Outstanding by Customer",

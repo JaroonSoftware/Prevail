@@ -5,6 +5,7 @@ include_once(dirname(__FILE__, 2) . "/onload.php");
 include_once(dirname(__FILE__, 2) . "/common/fnc-code.php");
 require_once __DIR__ . "/source-line-map.php";
 require_once __DIR__ . '/cancel-with-sales.php';
+require_once dirname(__DIR__) . "/common/permission.php";
 require_once dirname(__DIR__) . "/common/discount.php";
 
 $db = new DbConnect;
@@ -460,6 +461,7 @@ try {
         http_response_code(200);
         echo json_encode(array("data" => array("code" => $code)));
     } else  if ($_SERVER["REQUEST_METHOD"] == "DELETE") {
+        assert_permission($conn, $token, "delivery-note", "delete");
         lock_document_numbers($conn);
         $cancelledOrders = cancel_delivery_with_sales($conn, (string)($_GET["code"] ?? ''), (int)$action_user);
         $conn->commit();
@@ -484,6 +486,10 @@ try {
             throw new PDOException("Geting data error => $error");
         }
         $header = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($header) {
+            $user = prevail_current_user($conn, $token);
+            $header["can_cancel"] = !empty(role_permission($conn, $user["type"])["delivery-note"]["delete"]);
+        }
 
         $sql = "SELECT a.code,a.dncode,a.stcode,a.socode, a.price, a.unit, a.qty ,i.stname,a.del_qty";
         $sql .= " FROM `dndetail` as a";

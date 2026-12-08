@@ -343,6 +343,21 @@ export const PERMISSION_MENUS = [
     "admin_only": false
   },
   {
+    "key": "pending-billing-report",
+    "path": "/pending-billing-report",
+    "title": "รายงานลูกค้ารอออกใบวางบิล",
+    "group": "Reports",
+    "actions": [
+      "view"
+    ],
+    "hiddenRoles": [
+      "จัดซื้อ",
+      "พนักงานส่งสินค้า"
+    ],
+    "restricted": false,
+    "admin_only": false
+  },
+  {
     "key": "outstanding-by-customer-report",
     "path": "/outstanding-by-customer-report",
     "title": "รายงานค้างจ่ายตามลูกค้า",

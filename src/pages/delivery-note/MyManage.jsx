@@ -41,13 +41,11 @@ import { RiDeleteBin5Line } from "react-icons/ri";
 import { LuPackageSearch } from "react-icons/lu";
 import { TbExclamationCircle } from "react-icons/tb";
 import { CloseCircleFilledIcon } from "../../components/icon";
-import { Authenticate } from "../../service/Authenticate.service";
 import AuditInfo from "../../components/AuditInfo";
 const opservice = OptionService();
 const customerService = CustomerService();
 const dnservice = DeliveryNoteService();
 const blservice = BillingNoteService();
-const authService = Authenticate();
 const soservice = SOService();
 // const qtservice = QuotationService();
 
@@ -62,8 +60,6 @@ function DeliveryNoteManage() {
   const gotoFrom = salesOrder ? "/sales-order" : "/delivery-note";
   const [loadingSalesOrder, setLoadingSalesOrder] = useState(!!salesOrder);
   const [form] = Form.useForm();
-
-  const isSalesman = authService.getType() !== "พนักงานขาย";
 
   /** Modal handle */
   const [openCustomers, setOpenCustomers] = useState(false);
@@ -378,7 +374,15 @@ function DeliveryNoteManage() {
     ) : null;
   };
 
+  const cancelReason = billingChecking ? "กำลังตรวจสอบใบส่งสินค้า"
+    : formDetail.doc_status === "ยกเลิก" ? "ใบส่งสินค้านี้ยกเลิกแล้ว"
+    : billingInfo?.hasBilling ? `ยกเลิกไม่ได้เพราะอยู่ในใบวางบิล ${billingInfo.blcode}`
+    : receiptLocked ? "เอกสารถูกล็อกหรือยังตรวจสอบการชำระเงินไม่ได้"
+    : formDetail.can_cancel !== true ? "ยังไม่มีสิทธิ์ ลบ/ยกเลิก ในเมนูใบส่งของ"
+    : "";
+
   const handleCancleDN = () => {
+      if (cancelReason) return;
       Modal.confirm({
         title: (
           <Flex align="center" gap={2} className="text-red-700">
@@ -577,16 +581,14 @@ function DeliveryNoteManage() {
       </Col>
       <Col span={12} className="p-0">
         <Flex gap={4} justify="end">
-        {!billingInfo?.hasBilling &&
-            config?.action !== "create" &&
-            !isSalesman && (
+        {config?.action === "edit" && (
                 <Button
                   className="bn-center justify-center"
                   icon={<CloseCircleFilledIcon style={{ fontSize: "1rem" }} />}
                   type="primary"
                   style={{ width: "9.5rem" }}
                   onClick={handleCancleDN}
-                  disabled={receiptLocked}
+                  disabled={!!cancelReason}
                   danger
                 >
                   ยกเลิกใบส่งสินค้า
@@ -642,7 +644,9 @@ function DeliveryNoteManage() {
       <div id="dn-manage" className="px-0 sm:px-0 md:px-8 lg:px-8">
         <Space direction="vertical" className="flex gap-4">
           {SectionTop}
-          {!billingChecking && receiptLocked && <Alert type="warning" showIcon message="ไม่สามารถแก้ไขได้: เอกสารอยู่ในสถานะชำระเงินไม่ครบ ชำระครบแล้ว หรือยกเลิก" />}
+          {config?.action === "edit" && cancelReason && !billingChecking && (
+            <Alert type="warning" showIcon message={cancelReason} />
+          )}
           <Form
             form={form}
             layout="vertical"
