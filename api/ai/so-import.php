@@ -6,7 +6,7 @@
      -> AI อ่าน PO ลูกค้า -> หาลูกค้า -> สร้างใบขายสินค้าสถานะ "รอยืนยัน"
      ถ้าหาลูกค้าไม่เจอ คืน need_customer + ตัวเลือก ให้หน้าเว็บเลือกแล้วเรียกแบบที่ 2
 
-   แบบที่ 2 JSON: { import_id, cuscode }
+   แบบที่ 2 multipart: resume_import_id, cuscode, file (JSON สำหรับรายการเก่าที่มีต้นฉบับแล้ว)
      -> ใช้ผลที่อ่านไว้แล้ว (ไม่เรียก AI อ่านไฟล์ซ้ำ ไม่เสียเงินซ้ำ) สร้างใบขายสินค้า
         และจำชื่อลูกค้าบนหัว PO ไว้ ครั้งหน้าจับคู่ได้เอง
    ============================================================================ */
@@ -19,6 +19,8 @@ $db = new DbConnect;
 $conn = $db->connect();
 $importId = null;
 $log = null;
+$stored = null;
+$resume = false;
 
 try {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') throw new AiUserException('request method fail.');
@@ -34,22 +36,38 @@ try {
 
     $isJson = stripos((string)($_SERVER['CONTENT_TYPE'] ?? ''), 'application/json') !== false;
 
-    if ($isJson) {
+    $resume = $isJson || isset($_POST['resume_import_id']);
+    if ($resume) {
         /* ---------- แบบที่ 2: เลือกลูกค้าแล้ว สร้างใบขายจากผลที่อ่านไว้ ---------- */
-        $body = ai_read_json_body();
-        $importId = (int)($body['import_id'] ?? 0);
+        $body = $isJson ? ai_read_json_body() : $_POST;
+        $importId = (int)($isJson ? ($body['import_id'] ?? 0) : $body['resume_import_id']);
         $cuscode = AiText::str($body['cuscode'] ?? null, 50);
         if ($importId <= 0 || $cuscode === null) throw new AiUserException('ต้องระบุ import_id และ cuscode');
 
-        $st = $conn->prepare("SELECT * FROM ai_so_import WHERE import_id = :id");
-        $st->execute(array('id' => $importId));
+        $conn->beginTransaction();
+        $st = $conn->prepare("SELECT * FROM ai_so_import WHERE import_id = :id AND created_by = :u FOR UPDATE");
+        $st->execute(array('id' => $importId, 'u' => $userId));
         $imp = $st->fetch(PDO::FETCH_ASSOC);
         if (!$imp) throw new AiUserException('ไม่พบไฟล์ที่อ่านไว้ กรุณาอัปโหลดใหม่');
         if ($imp['status'] === 'done') throw new AiUserException('ไฟล์นี้สร้างใบขายสินค้าไปแล้ว: ' . $imp['socodes']);
+        if ($imp['status'] !== 'need_customer' && !($imp['status'] === 'read' && $imp['file_path'])) {
+            throw new AiUserException('รายการนี้ไม่ได้อยู่ระหว่างรอเลือกลูกค้า');
+        }
         $doc = json_decode((string)$imp['extracted_json'], true);
         if (!is_array($doc) || empty($doc['orders'])) throw new AiUserException('ผลการอ่านไฟล์นี้ไม่มีรายการสั่งซื้อ');
         $fileName = (string)$imp['file_name'];
         $mock = $imp['model'] === 'mock';
+        if (isset($doc['_source_sha256'])) {
+            $f = $_FILES['file'] ?? null;
+            if (!$f || $f['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name'])
+                || $f['size'] > 300 * 1024 * 1024
+                || !hash_equals($doc['_source_sha256'], (string)hash_file('sha256', $f['tmp_name']))) {
+                throw new AiUserException('กรุณาแนบไฟล์ PO ต้นฉบับเดียวกับที่สแกน');
+            }
+            $mime = $imp['mime'];
+        } elseif (!$imp['file_path']) {
+            throw new AiUserException('ไม่พบต้นฉบับของรายการนี้ กรุณาอัปโหลดใหม่');
+        }
     } else {
         /* ---------- แบบที่ 1: อัปโหลดไฟล์ ให้ AI อ่าน ---------- */
         @set_time_limit(max(300, (int)ai_cfg('AI_TIMEOUT_SEC', 90)) * 2 + 60);
@@ -70,11 +88,12 @@ try {
         if ($mime === 'image/heic') throw new AiUserException('ไฟล์ HEIC จาก iPhone ยังไม่รองรับ — ส่งเป็น JPG/PNG หรือ PDF');
         if ($mime === null) throw new AiUserException('รองรับเฉพาะรูป JPG / PNG / WEBP หรือไฟล์ PDF');
 
-        $stored = ai_store_upload($f['tmp_name'], $mime);
-        $sendPath = $stored['abs'];
+        // PHP removes this upload when the request ends, even if no draft is saved.
+        $sendPath = $f['tmp_name'];
         $sendMime = $mime;
         if ($mime !== 'application/pdf' && filesize($sendPath) > 3.5 * 1024 * 1024) {
-            $small = ai_shrink_image($sendPath);
+            $preview = tmpfile();
+            $small = $preview ? ai_shrink_image($sendPath, 2000, stream_get_meta_data($preview)['uri']) : null;
             if (!$small) throw new AiUserException('รูปใหญ่เกินไป และเซิร์ฟเวอร์ย่อรูปไม่ได้ (ไม่มี GD)');
             $sendPath = $small;
             $sendMime = 'image/jpeg';
@@ -83,7 +102,7 @@ try {
 
         $st = $conn->prepare("INSERT INTO ai_so_import (created_by, file_path, file_name, mime, model, status)
                               VALUES (:u, :p, :n, :m, :model, 'processing')");
-        $st->execute(array('u' => $userId, 'p' => $stored['rel'], 'n' => $fileName, 'm' => $mime, 'model' => $mock ? 'mock' : $model));
+        $st->execute(array('u' => $userId, 'p' => null, 'n' => $fileName, 'm' => $mime, 'model' => $mock ? 'mock' : $model));
         $importId = (int)$conn->lastInsertId();
 
         if ($mock) {
@@ -129,10 +148,11 @@ try {
         $customer = $cusMatch['customer'];
     }
     if (!$customer) {
-        $st = $conn->prepare("UPDATE ai_so_import SET status = 'need_customer' WHERE import_id = :id");
-        $st->execute(array('id' => $importId));
+        $doc['_source_sha256'] = hash_file('sha256', $f['tmp_name']);
+        $st = $conn->prepare("UPDATE ai_so_import SET status = 'need_customer', extracted_json = :j WHERE import_id = :id");
+        $st->execute(array('id' => $importId, 'j' => json_encode($doc, JSON_UNESCAPED_UNICODE)));
         ai_json(array('status' => 1, 'data' => array(
-            'import_id' => $importId, 'need_customer' => true, 'mock' => $mock,
+            'import_id' => $importId, 'need_customer' => true, 'requires_source' => true, 'mock' => $mock,
             'document' => ai_so_summary($doc),
             'candidates' => $cusMatch['candidates'] ?? array(),
         )));
@@ -141,12 +161,20 @@ try {
     $cuscode = (string)$customer['cuscode'];
 
     /* ---------- สร้างร่างใบขายสินค้า ---------- */
-    $conn->beginTransaction();
+    if (!$conn->inTransaction()) $conn->beginTransaction();
     if ($cusMatch === null) SoDraft::rememberCustomer($conn, $doc['customer']['name'] ?? null, $cuscode, $userId);
     $created = SoDraft::create($conn, new ItemMatcher($conn), $log, $doc, $cuscode, $importId, $userId, $mock, $fileName);
-    $st = $conn->prepare("UPDATE ai_so_import SET status = 'done', cuscode = :c, socodes = :s WHERE import_id = :id");
-    $st->execute(array('c' => $cuscode, 's' => mb_substr(implode(',', array_column($created, 'socode')), 0, 500), 'id' => $importId));
+    if (!$created) throw new AiUserException('ไม่มีรายการที่สร้างใบขายสินค้าได้');
+    // Older pending imports already have their source file on the server.
+    if (!$resume || isset($doc['_source_sha256'])) {
+        $stored = ai_store_upload($f['tmp_name'], $mime);
+    }
+    $st = $conn->prepare("UPDATE ai_so_import SET status = 'done', cuscode = :c, socodes = :s,
+                          file_path = COALESCE(:p, file_path) WHERE import_id = :id");
+    $st->execute(array('c' => $cuscode, 's' => mb_substr(implode(',', array_column($created, 'socode')), 0, 500),
+                       'p' => $stored['rel'] ?? null, 'id' => $importId));
     $conn->commit();
+    $stored = null; // The committed draft now owns the original.
 
     ai_json(array('status' => 1, 'data' => array(
         'import_id' => $importId, 'need_customer' => false, 'mock' => $mock,
@@ -157,15 +185,16 @@ try {
     )));
 } catch (AiUserException $e) {
     if ($conn && $conn->inTransaction()) $conn->rollBack();
-    ai_so_import_failed($conn, $importId, $e->getMessage());
+    if (!$resume) ai_so_import_failed($conn, $importId, $e->getMessage());
     ai_fail($e->getMessage(), 400);
 } catch (Throwable $e) {
     if ($conn && $conn->inTransaction()) $conn->rollBack();
     error_log('[ai/so-import] ' . $e->getMessage());
-    ai_so_import_failed($conn, $importId, $e->getMessage());
+    if (!$resume) ai_so_import_failed($conn, $importId, $e->getMessage());
     if ($log) $log->write(array('feature' => 'so_po_read', 'model' => (string)ai_cfg('AI_MODEL', ''), 'status' => 'error', 'error' => $e->getMessage()));
     ai_fail('สร้างใบขายสินค้าจาก PO ไม่สำเร็จ: ' . $e->getMessage(), 500);
 } finally {
+    if ($stored !== null && is_file($stored['abs'])) unlink($stored['abs']);
     $conn = null;
 }
 ob_end_flush();

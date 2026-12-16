@@ -6,7 +6,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 
 import { Row, Col, Space, Descriptions, Table, Collapse, Tabs, Card } from "antd";
 import { Typography, Button, Form, message } from "antd";
-import { ArrowLeftOutlined, PrinterOutlined } from "@ant-design/icons";
+import { ArrowLeftOutlined, PrinterOutlined, UserSwitchOutlined } from "@ant-design/icons";
 import { TbBasketCheck } from "react-icons/tb";
 import dayjs from "dayjs";
 
@@ -15,6 +15,7 @@ import BillingNoteService from "../../service/BillingNote.Service";
 
 import { TagDeliveryNoteStatus } from "../../components/badge-and-tag";
 import DeliverySummary from "./DeliverySummary";
+import CustomerChange from "./CustomerChange";
 import { deliveryAmounts } from "../../utils/deliveryAmounts";
 import { soViewColumns } from "./model";
 import useConfirm from "../../store/hook/use-confirm.hook";
@@ -37,6 +38,8 @@ export default function DeliveryNoteView() {
   const [lastItems, setLastItems] = useState([]);
   const [dnCode, setDnCode] = useState(null);
   const [billingInfo, setBillingInfo] = useState(null);
+  const [changingCustomer, setChangingCustomer] = useState(false);
+  const [reload, setReload] = useState(0);
 
   const confirm = useConfirm();
 
@@ -70,7 +73,7 @@ export default function DeliveryNoteView() {
 
     initial();
     return () => {};
-  }, [config]);
+  }, [config, reload]);
 
   useEffect(() => {
     buildMasterItems(master);
@@ -222,6 +225,7 @@ export default function DeliveryNoteView() {
           // console.log(r);
           // handleSearch();
           message.success("ตัดสต๊อกสำเร็จ");
+          setReload((value) => value + 1);
         })
         .catch((err) => {
           console.log(err);
@@ -248,11 +252,15 @@ export default function DeliveryNoteView() {
 
   const ButtonActionRight = (
     <Space
+      wrap
       gap="small"
       align="center"
       style={{ display: "flex", justifyContent: "end" }}
     >
-      {master.issue_status === "ยังไม่ตัดสต๊อก" && (
+      {master.can_change_customer && (
+        <Button icon={<UserSwitchOutlined />} onClick={() => setChangingCustomer(true)}>เปลี่ยนลูกค้า</Button>
+      )}
+      {master.issue_status === "ยังไม่ตัดสต๊อก" && master.doc_status !== "ยกเลิก" && (
         <Button
                   icon={<TbBasketCheck style={{fontSize:'1rem'}}/>} 
                   className='bn-center bn-success-outline'
@@ -280,14 +288,21 @@ export default function DeliveryNoteView() {
         gutter={[{ xs: 32, sm: 32, md: 32, lg: 12, xl: 12 }, 8]}
         className="m-0"
       >
-        <Col span={12} style={{ paddingInline: "0px" }}>
+        <Col xs={24} md={5} style={{ paddingInline: "0px" }}>
           {ButtonActionLeft}
         </Col>
-        <Col span={12} style={{ paddingInline: "0px" }}>
+        <Col xs={24} md={19} style={{ paddingInline: "0px" }}>
           {ButtonActionRight}
         </Col>
       </Row>
 
+      {changingCustomer && <CustomerChange master={master} onClose={() => setChangingCustomer(false)}
+        onSaved={({ printed }) => {
+          setChangingCustomer(false);
+          setReload((value) => value + 1);
+          message.success("เปลี่ยนลูกค้าในใบขายและใบส่งสินค้าแล้ว");
+          if (printed > 0) message.warning("กรุณาพิมพ์ใบส่งสินค้าใหม่ และเปลี่ยนใบปะหน้าถุงที่พิมพ์ไว้แล้ว", 8);
+        }} />}
       <Tabs
         defaultActiveKey="1"
         items={[
@@ -302,6 +317,15 @@ export default function DeliveryNoteView() {
                   column={{ xs: 1, sm: 2, md: 3, lg: 3, xl: 3, xxl: 3 }}
                   items={masterItems}
                 />
+                {!!master.customer_history?.length && <Collapse size="small" items={[{
+                  key: "customer-history", label: "ประวัติการเปลี่ยนลูกค้า",
+                  children: master.customer_history.map((entry, index) => (
+                    <div key={index}>
+                      {dayjs(entry.changed_at).format("DD/MM/YYYY HH:mm:ss")} · {entry.actor} · <strong>{entry.old_customer} → {entry.new_customer}</strong>
+                      {" · "}{entry.sales_orders} · {entry.price_mode === "catalog" ? "ใช้ราคาแคตตาล็อกใหม่" : "ใช้ราคาเดิม"}
+                    </div>
+                  )),
+                }]} />}
 
                 <Collapse
                   size="large"

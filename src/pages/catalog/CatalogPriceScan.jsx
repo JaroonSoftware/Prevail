@@ -9,6 +9,7 @@
    กด "นำไปใช้" แก้ตารางบนหน้าจอเท่านั้น ผู้ใช้ต้องกด Save ที่หน้าแคตตาล็อกอีกครั้ง
    ============================================================================ */
 import React, { useMemo, useState } from "react";
+import { confirmLineValues, lineInputProps } from "../../utils/lineValueWarning";
 import {
   Alert, Button, Checkbox, Flex, InputNumber, Modal, Select, Space, Spin, Table, Tabs, Tag, Typography, Upload, message,
 } from "antd";
@@ -115,10 +116,17 @@ export default function CatalogPriceScan({ open, onClose, listDetail = [], onApp
   const diffState = (l) => diffPick[l.stcode] ?? { use: true, price: Number(l.price) };
   const newState = (l) => newPick[l.stcode] ?? { use: false, price: l.price != null ? Number(l.price) : null };
 
-  const apply = () => {
+  const apply = async () => {
     const { diff, added, unmatched, missing } = result;
     const priceUpdates = {};
-    diff.forEach((l) => { const s = diffState(l); if (s.use && s.price != null) priceUpdates[l.stcode] = Number(s.price); });
+    const changes = [];
+    for (const line of diff) {
+      const state = diffState(line);
+      if (!state.use) continue;
+      if (state.price == null) return message.warning(`กรุณาใส่ราคาให้ ${line.stcode} ก่อนปรับราคา`);
+      priceUpdates[line.stcode] = Number(state.price);
+      changes.push({ ...line, price: state.price });
+    }
     const additions = [];
     for (const l of added) {
       const s = newState(l);
@@ -132,6 +140,7 @@ export default function CatalogPriceScan({ open, onClose, listDetail = [], onApp
       raw_name: l.name, name_en: l.name_en, unit: l.unit, price: l.price,
       group_name: l.group, cust_code: l.code, source_file: l.file,
     }));
+    if (!(await confirmLineValues([...changes, ...additions], ["price"], "นำไปใช้ต่อ"))) return;
     onApply({ priceUpdates, additions, removals, pending });
     message.success(`แก้ราคา ${Object.keys(priceUpdates).length} · เพิ่ม ${additions.length} · ลบ ${removals.length} · รอสร้างสินค้า ${pending.length} รายการ — กด Save เพื่อบันทึก`);
     reset();
@@ -160,7 +169,7 @@ export default function CatalogPriceScan({ open, onClose, listDetail = [], onApp
             { title: "สินค้า", render: (_, l) => nameCell(l) },
             { title: "ราคาเดิม", width: 100, align: "right", render: (_, l) => money(l.oldPrice) },
             { title: "ราคาในไฟล์", width: 130, render: (_, l) => (<>
-                <InputNumber size="small" min={0} value={diffState(l).price} style={{ width: 110 }}
+                <InputNumber {...lineInputProps("price", diffState(l).price)} size="small" min={0} value={diffState(l).price} style={{ width: 110 }}
                   onChange={(v) => setDiffPick((s) => ({ ...s, [l.stcode]: { ...diffState(l), price: v } }))} />
                 {unitWarn(l)}
                 {result.dupNote[l.stcode] && <Tag color="gold" style={{ marginTop: 4 }}>ไฟล์มีหลายราคา ใช้แถวแรก</Tag>}
@@ -181,7 +190,7 @@ export default function CatalogPriceScan({ open, onClose, listDetail = [], onApp
                 onChange={(e) => setNewPick((s) => ({ ...s, [l.stcode]: { ...newState(l), use: e.target.checked } }))} /> },
             { title: "สินค้า", render: (_, l) => nameCell(l) },
             { title: "ราคาในไฟล์", width: 130, render: (_, l) => (<>
-                <InputNumber size="small" min={0} value={newState(l).price} style={{ width: 110 }} placeholder="ใส่ราคา"
+                <InputNumber {...lineInputProps("price", newState(l).price)} size="small" min={0} value={newState(l).price} style={{ width: 110 }} placeholder="ใส่ราคา"
                   onChange={(v) => setNewPick((s) => ({ ...s, [l.stcode]: { ...newState(l), price: v } }))} />
                 {unitWarn(l)}
               </>) },

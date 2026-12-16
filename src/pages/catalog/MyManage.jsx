@@ -1,6 +1,7 @@
 import DocumentNumberPreview from "../../components/DocumentNumberPreview";
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useEffect, useState, useRef } from "react";
+import { confirmLineValues } from "../../utils/lineValueWarning";
 import { Button, Form, Table, Typography, message, InputNumber, Modal } from "antd";
 import {
   Card,
@@ -200,7 +201,7 @@ function CatalogManage() {
   const handleConfirm = () => {
     form
       .validateFields()
-      .then((v) => {
+      .then(async (v) => {
         if (!listCustomer.length) throw new Error("กรุณาเลือกลูกค้าอย่างน้อย 1 ราย");
         const dates = v.catalog_date;
         if (!dates?.[0]?.isValid() || !dates?.[1]?.isValid() || dates[1].isBefore(dates[0], "day")) {
@@ -233,6 +234,7 @@ function CatalogManage() {
         const staleUnit = listDetail.some(d => listCustomer.some(c => d.customer_packing?.[c.cuscode] != null && d.customer_packing_units?.[c.cuscode] && d.customer_packing_units[c.cuscode] !== d.unit));
         if (staleUnit) throw new Error("กรุณาตั้งขนาดถุงใหม่ให้ตรงหน่วยสินค้า");
         const detail = listDetail;
+        if (!(await confirmLineValues(detail, ["price"]))) return;
         const customer = listCustomer;
         const pending = listPending.map(({ _pid, pending_id, ...p }) => p);
         const parm = { header, detail, customer, pending };
@@ -578,7 +580,7 @@ function CatalogManage() {
           { title: "ลำดับ", key: "i", width: 60, render: (_, __, i) => i + 1 },
           { title: "ชื่อในไฟล์", key: "n", render: (_, p) => <>{p.raw_name}{p.name_en && <div style={{ color: "#8c8c8c", fontSize: 12 }}>{p.name_en}</div>}</> },
           { title: "หน่วย", dataIndex: "unit", width: 80 },
-          { title: "ราคา", dataIndex: "price", width: 90, align: "right", render: (v) => (v == null ? "-" : Number(v).toFixed(2)) },
+          { title: "ราคา", dataIndex: "price", width: 90, align: "right", render: (v) => (v == null ? "-" : Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 3 })) },
           { title: "หมวดในไฟล์", dataIndex: "group_name", width: 140 },
           { title: "ไฟล์", dataIndex: "source_file", width: 160, render: (v, p) => <span style={{ fontSize: 12 }}>{v}{p.cust_code && <><br />รหัสลูกค้า {p.cust_code}</>}</span> },
           { title: "จับคู่กับสินค้าที่สร้างแล้ว", key: "pick", width: 300,

@@ -10,6 +10,7 @@
    ============================================================================ */
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { confirmLineValues, lineInputProps } from "../../utils/lineValueWarning";
 import {
   Alert,
   Button,
@@ -310,7 +311,8 @@ function PurchaseOrderAiScan() {
     setError(null);
   };
 
-  const readyRows = rows.filter((r) => r.include && r.chosen && Number(r.qty) > 0);
+  const selectedRows = rows.filter((r) => r.include && r.chosen);
+  const readyRows = selectedRows.filter((r) => Number(r.qty) > 0);
   const needCheck = rows.filter(
     (r) => r.include && r.chosen && String(r.match?.code) === r.chosen && r.match?.level !== "high"
   ).length;
@@ -326,9 +328,12 @@ function PurchaseOrderAiScan() {
     { net: 0, vat: 0, total: 0 }
   );
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!supplier) return message.warning("กรุณาเลือกผู้ขายก่อน");
+    const invalidQty = selectedRows.find((r) => !(Number(r.qty) > 0));
+    if (invalidQty) return message.warning(`แถวที่ ${rows.indexOf(invalidQty) + 1} กรุณากรอกจำนวนให้มากกว่า 0 หรือเอาเครื่องหมายเลือกออก`);
     if (!readyRows.length) return message.warning("ยังไม่มีรายการที่จับคู่สินค้าและมีจำนวน");
+    if (!(await confirmLineValues(readyRows, ["price"], "ส่งรายการต่อ"))) return;
 
     /* รวมแถวที่เป็นสินค้าเดียวกัน: จำนวนรวม , ราคาเฉลี่ยถ่วงน้ำหนัก , ส่วนลด % จากยอดรวม */
     const groups = new Map();
@@ -516,6 +521,7 @@ function PurchaseOrderAiScan() {
       width: 150,
       render: (_, r) => (
         <InputNumber
+          {...lineInputProps("qty", r.qty)}
           value={r.qty}
           min={0}
           style={{ width: "100%" }}
@@ -531,6 +537,7 @@ function PurchaseOrderAiScan() {
       render: (_, r) => (
         <Space direction="vertical" size={4} style={{ width: "100%" }}>
           <InputNumber
+            {...lineInputProps("price", r.price)}
             value={r.price}
             min={0}
             style={{ width: "100%" }}
@@ -810,7 +817,7 @@ function PurchaseOrderAiScan() {
                             size="large"
                             icon={<TbSquareRoundedCheck style={{ fontSize: "1.1rem" }} />}
                             className="bn-center"
-                            disabled={!supplier || readyRows.length === 0 || busy}
+                            disabled={!supplier || selectedRows.length === 0 || busy}
                             onClick={handleSend}
                           >
                             สร้างใบสั่งซื้อ

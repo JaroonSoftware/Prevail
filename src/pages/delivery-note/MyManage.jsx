@@ -4,6 +4,7 @@ import DocumentNumberPreview from "../../components/DocumentNumberPreview";
 import DocumentLink from "../../components/DocumentLink";
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useEffect, useState } from "react";
+import { confirmLineValues, lineInputProps } from "../../utils/lineValueWarning";
 import {
   Button,
   Alert,
@@ -109,11 +110,12 @@ function DeliveryNoteManage() {
     listDetail.some((x) => x.socode === so?.socode && String(x.stcode) === String(stcode))
   );
 
-  const addExtra = () => {
+  const addExtra = async () => {
     if (!extra.stcode) return message.warning("กรุณาเลือกสินค้า");
     if (!(Number(extra.qty) > 0)) return message.warning("จำนวนต้องมากกว่า 0");
     if (!extra.unit) return message.warning("กรุณาเลือกหน่วย");
     if (!extra.socode) return message.warning("กรุณาเลือกใบขายสินค้าที่จะเพิ่มรายการนี้เข้าไป");
+    if (!(await confirmLineValues([extra], ["price"], "เพิ่มรายการต่อ"))) return;
 
     const it = itemOptions.find((o) => o.value === extra.stcode);
     setListDetail((prev) => [...prev, {
@@ -219,7 +221,7 @@ function DeliveryNoteManage() {
     if (receiptLocked || loadingSalesOrder) return;
     form
       .validateFields()
-      .then((v) => {
+      .then(async (v) => {
         if (listDetail.length < 1) throw new Error("กรุณาเพิ่ม รายการขาย");
 
         const header = {
@@ -232,6 +234,7 @@ function DeliveryNoteManage() {
         };
 
         const detail = listDetail;
+        if (!(await confirmLineValues(detail))) return;
         // console.log(formDetail);
         const parm = { header, detail };
         // console.log(parm);
@@ -768,7 +771,7 @@ function DeliveryNoteManage() {
           </Col>
           <Col xs={8}>
             <Typography.Text type="secondary">จำนวน</Typography.Text>
-            <InputNumber style={{ width: "100%" }} min={0} precision={3} step={0.001} value={extra.qty} onChange={(v) => setExtra((e) => ({ ...e, qty: v }))} />
+            <InputNumber {...lineInputProps("qty", extra.qty)} style={{ width: "100%" }} min={0} precision={3} step={0.001} value={extra.qty} onChange={(v) => setExtra((e) => ({ ...e, qty: v }))} />
           </Col>
           <Col xs={8}>
             <Typography.Text type="secondary">หน่วย</Typography.Text>
@@ -778,7 +781,7 @@ function DeliveryNoteManage() {
           </Col>
           <Col xs={8}>
             <Typography.Text type="secondary">ราคาต่อหน่วย</Typography.Text>
-            <InputNumber style={{ width: "100%" }} min={0} precision={3} value={extra.price} onChange={(v) => setExtra((e) => ({ ...e, price: v }))} />
+            <InputNumber {...lineInputProps("price", extra.price)} style={{ width: "100%" }} min={0} precision={3} step={0.001} value={extra.price} onChange={(v) => setExtra((e) => ({ ...e, price: v }))} />
           </Col>
           <Col xs={24}>
             <Divider orientation="left" className="!my-2">

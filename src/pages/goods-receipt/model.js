@@ -136,7 +136,7 @@ export const productColumn = ({handleRemove},optionsItems) => [
     align: "right",
     className: "!pe-3",
     type:'number',
-    render: (_, rec) => <>{ comma( Number(rec?.price ?? rec?.buyprice ?? 0),  2, 2 )}</>,
+    render: (_, rec) => <>{comma(Number(rec?.price ?? rec?.buyprice ?? 0), 3, 2)}</>,
   },  
   {
     title: "หน่วยสินค้า",
@@ -186,7 +186,7 @@ export const productColumn = ({handleRemove},optionsItems) => [
         className: `!pe-3 field-edit !bg-gray-300 ${isamount}`
       }
     },
-    render: (_, rec) => <>{comma(Number(rec?.qty || 0))}</>,
+    render: (_, rec) => <>{comma(Number(rec?.qty || 0), 3)}</>,
   },  
   {
     title: "ตัวเลือก",

@@ -17,8 +17,14 @@ const AiSoImportService = () => {
   };
 
   /* หาลูกค้าไม่เจอ -> ผู้ใช้เลือกเอง แล้วสร้างจากผลที่อ่านไว้ (ไม่อ่านไฟล์ซ้ำ) */
-  const importWithCustomer = (import_id, cuscode) =>
-    api.post(API_URL.IMPORT, { import_id, cuscode }, { ignoreLoading: true, timeout: 180000 });
+  const importWithCustomer = (import_id, cuscode, file) => {
+    if (!file) return api.post(API_URL.IMPORT, { import_id, cuscode }, { ignoreLoading: true, timeout: 180000 });
+    const fd = new FormData();
+    fd.append("resume_import_id", import_id);
+    fd.append("cuscode", cuscode);
+    fd.append("file", file);
+    return api.post(API_URL.IMPORT, fd, { ignoreLoading: true, timeout: 660000 });
+  };
 
   const pending = (socode) => api.get(`${API_URL.PENDING}?socode=${encodeURIComponent(socode)}`, { ignoreLoading: true });
   const resolvePending = (pending_id, stcode) => api.post(API_URL.PENDING, { pending_id, stcode }, { ignoreLoading: true });

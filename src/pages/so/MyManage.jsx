@@ -1,6 +1,7 @@
 import DocumentNumberPreview from "../../components/DocumentNumberPreview";
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useEffect, useState, useRef } from "react";
+import { confirmLineValues } from "../../utils/lineValueWarning";
 import { describeError } from "../../utils/errorThai";
 import {
   Button,
@@ -379,6 +380,9 @@ function MyManage() {
     const opt = createdItem || aiItemOptions.find((o) => o.stcode === stcode || o.value === stcode);
     if (!opt) return message.warning("กรุณาเลือกสินค้า (ต้องเป็นสินค้าในแคตตาล็อกของลูกค้ารายนี้)");
     if (!(await confirmDuplicateItem(listDetail, { stcode: opt.stcode, stname: opt.stname || opt.label }))) return;
+    const price = Number(opt.price ?? p.price ?? 0);
+    const qty = Number(p.qty ?? 1);
+    if (!(await confirmLineValues([{ stcode: opt.stcode, stname: opt.stname || opt.label, qty, price }], ["qty", "price"], "เพิ่มรายการต่อ"))) return;
     if (request !== itemRequest.current) return message.warning("วันที่นัดส่งมีการเปลี่ยนแปลง กรุณาเลือกสินค้าอีกครั้ง");
     let savedRows = null;
     {
@@ -390,8 +394,8 @@ function MyManage() {
         _rid: Math.max(0, ...state.map((d) => Number(d._rid) || 0)) + 1,
         stcode: opt.stcode,
         stname: opt.stname || opt.label,
-        qty: Number(p.qty) > 0 ? Number(p.qty) : 1,
-        price: Number(opt.price ?? p.price ?? 0),
+        qty: qty < 0 ? 1 : qty,
+        price,
         unit: opt.unit,
         catalog_code: opt.catalog_code,
         packing_weight: opt.packing_weight,
@@ -490,7 +494,7 @@ function MyManage() {
 
     form
       .validateFields()
-      .then((v) => {
+      .then(async (v) => {
         if (catalogBusy.current || catalogRequest !== itemRequest.current) {
           message.warning("วันที่นัดส่งมีการเปลี่ยนแปลง กรุณารอโหลดราคาแล้วบันทึกอีกครั้ง");
           return;
@@ -514,6 +518,10 @@ function MyManage() {
           discount_pct: Number(formDetail?.discount_pct || 0),
         };
         const detail = listDetail;
+        if (!(await confirmLineValues(detail))) return;
+        if (catalogBusy.current || catalogRequest !== itemRequest.current) {
+          return message.warning("ราคาเปลี่ยนระหว่างตรวจรายการ กรุณาตรวจสอบแล้วบันทึกอีกครั้ง");
+        }
 
         const parm = { header, detail };
         console.log(parm);

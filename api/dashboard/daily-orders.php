@@ -9,6 +9,7 @@
    ============================================================================ */
 ob_start();
 include_once(dirname(__FILE__, 2) . "/onload.php");
+require_once dirname(__DIR__) . '/common/discount.php';
 
 function dd_json($data, int $code = 200): void
 {
@@ -78,7 +79,20 @@ try {
         $r['dn_status'] = $r['dn_count'] > 0 ? 'done' : 'none';
     }
     unset($r);
-    dd_json(array('status' => 1, 'date' => $date, 'data' => $rows));
+    // Same net sales basis as the sales-by-customer report, across all customers.
+    $discountJoin = dn_report_discount_join($conn);
+    $sales = $conn->prepare("SELECT COALESCE(SUM(
+            (b.qty * b.price - COALESCE(allocation.line_discount, 0))
+            * (1 + COALESCE(i.vat, 0) / 100)
+        ), 0) AS net_sales
+        FROM dnmaster a
+        JOIN dndetail b ON b.dncode = a.dncode
+        $discountJoin
+        LEFT JOIN items i ON i.stcode = b.stcode
+        WHERE a.dndate >= :start_date AND a.dndate < :end_date
+          AND a.doc_status <> 'ยกเลิก'");
+    $sales->execute(['start_date' => $date, 'end_date' => $d->modify('+1 day')->format('Y-m-d')]);
+    dd_json(array('status' => 1, 'date' => $date, 'data' => $rows, 'net_sales' => $sales->fetchColumn()));
 } catch (Throwable $e) {
     dd_json(array('status' => 0, 'message' => $e->getMessage()), 400);
 } finally {

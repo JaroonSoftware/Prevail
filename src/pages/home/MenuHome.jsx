@@ -2,7 +2,8 @@ import React from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Badge, Button, Empty, Result, Tooltip, message } from 'antd';
 import { LuTruck } from 'react-icons/lu';
-import { FileTextOutlined, ShoppingCartOutlined, AppstoreOutlined, WalletOutlined, SettingOutlined, PushpinFilled, PushpinOutlined, DashboardOutlined, CalendarOutlined, BellOutlined } from '@ant-design/icons';
+import { FileTextOutlined, ShoppingCartOutlined, AppstoreOutlined, WalletOutlined, SettingOutlined, ClockCircleOutlined, PushpinFilled, PushpinOutlined, DashboardOutlined, CalendarOutlined, BellOutlined } from '@ant-design/icons';
+import './recentMenu.css';
 import { Authenticate } from '../../service/Authenticate.service';
 import { MODULES, moduleForPath, visibleMenus, readRecent, recordRecent, moduleMenuSections } from './menu-data';
 import { PINNED_MAX, togglePinned, usePinnedMenus } from './pinned-menu';
@@ -71,7 +72,6 @@ export default function MenuHome() {
       <h2><PushpinFilled /> เมนูปักหมุด <small className="pv-pin-count">{pinned.length}/{PINNED_MAX}</small></h2>
       <div className="pv-grid">{pinnedMenus.map(tile)}</div>
     </section>}
-    {!moduleCode && recent.length > 0 && <section className="pv-section"><h2>เข้าใช้ล่าสุด</h2><div className="pv-grid">{recent.map(tile)}</div></section>}
     <section className="pv-section">
       <h2>{selected ? selected.code + ' · ' + selected.title : 'เมนูระบบ'}</h2>
       {selected && <p className="pv-pin-hint">กดรูปหมุดบนการ์ดเพื่อเพิ่มเมนูโปรดได้สูงสุด {PINNED_MAX} เมนู</p>}
@@ -88,5 +88,24 @@ export default function MenuHome() {
       })}</div>
       {!modules.length && <Empty description="ไม่มีเมนูที่สามารถใช้งานได้" />}
     </section>
+    {!moduleCode && recent.length > 0 && (
+      <nav className="pv-recent-menu" aria-labelledby="recent-menu-heading">
+        <h2 id="recent-menu-heading"><ClockCircleOutlined /> เข้าใช้ล่าสุด</h2>
+        <ul>
+          {recent.map((item) => (
+            <li key={item.to}>
+              <Link to={item.to} onClick={() => recordRecent(userId, item.to)}>
+                <span aria-hidden="true">{item.icon || <ClockCircleOutlined />}</span>
+                {item.title}
+              </Link>
+              <button type="button" title={`ปักหมุด ${item.title}`}
+                aria-label={`ปักหมุด ${item.title}`} onClick={() => handlePin(item)}>
+                <PushpinOutlined />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    )}
   </div>;
 }

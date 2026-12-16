@@ -5,6 +5,23 @@ ob_start();
 include_once(dirname(__FILE__, 2) . "/onload.php");
 include_once(dirname(__FILE__, 2) . "/common/fnc-code.php");
 
+// A billing form can stay open while another user transfers a delivery.
+function billing_check_delivery_customer(PDO $db, array $detail, string $customer): void {
+    $codes = [];
+    foreach ($detail as $line) {
+        if (trim((string)($line['stcode'] ?? '')) === '') continue; // imported balances
+        $codes[] = $line['dncode'];
+    }
+    sort($codes, SORT_STRING);
+    $owner = $db->prepare("SELECT cuscode FROM dnmaster WHERE dncode=? AND doc_status<>'ยกเลิก' FOR UPDATE");
+    foreach (array_unique($codes) as $code) {
+        $owner->execute([$code]);
+        if ($owner->fetchColumn() !== $customer) {
+            throw new RuntimeException("ใบส่งสินค้า $code ถูกยกเลิกหรือลูกค้าไม่ตรงกับใบวางบิล กรุณาโหลดและเลือกรายการใหม่");
+        }
+    }
+}
+
 $db = new DbConnect;
 $conn = $db->connect();
 $conn->beginTransaction();
@@ -20,6 +37,7 @@ try {
         $_POST = json_decode($rest_json, true);
         extract($_POST, EXTR_OVERWRITE, "_");
         check_sales_quantities($conn, $detail, ['bl_detail.qty']);
+        billing_check_delivery_customer($conn, $detail, $header['cuscode']);
 
         // var_dump($_POST);
         $sql = "insert bl_master (`blcode`, `bldate`, `cuscode`,`payment`,`duedate`, `total_price`,`discount`,`grand_total_price`,`remark`,created_by,updated_by)
@@ -103,6 +121,7 @@ try {
         $_PUT = json_decode($rest_json, true);
         extract($_PUT, EXTR_OVERWRITE, "_");
         check_sales_quantities($conn, $detail, ['bl_detail.qty']);
+        billing_check_delivery_customer($conn, $detail, $header['cuscode']);
         $header = (object)$header;
         $lock = $conn->prepare("SELECT doc_status FROM bl_master WHERE blcode = :b FOR UPDATE");
         $lock->execute(array('b' => $header->blcode));

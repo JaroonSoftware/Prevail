@@ -157,7 +157,7 @@ function ai_detect_mime(string $path): ?string
 }
 
 /** ย่อรูปที่ใหญ่เกินด้วย GD (สำรองไว้ กรณีอัปโหลดตรงไม่ผ่านหน้าเว็บที่ย่อให้แล้ว) */
-function ai_shrink_image(string $path, int $maxSide = 2000): ?string
+function ai_shrink_image(string $path, int $maxSide = 2000, ?string $out = null): ?string
 {
     if (!function_exists('imagecreatefromstring')) return null;
     $src = @imagecreatefromstring((string)file_get_contents($path));
@@ -169,7 +169,7 @@ function ai_shrink_image(string $path, int $maxSide = 2000): ?string
     $nh = max(1, (int)round($h * $scale));
     $dst = imagecreatetruecolor($nw, $nh);
     imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
-    $out = preg_replace('/\.[a-z0-9]+$/i', '', $path) . '-s.jpg';
+    $out = $out ?? preg_replace('/\.[a-z0-9]+$/i', '', $path) . '-s.jpg';
     $ok = imagejpeg($dst, $out, 85);
     imagedestroy($src);
     imagedestroy($dst);

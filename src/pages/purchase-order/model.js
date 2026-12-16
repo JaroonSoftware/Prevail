@@ -255,7 +255,7 @@ export const productColumn = ({handleRemove},optionsItems) => [
     editable: true,
     required: true,
     type:'number',
-    render: (_, rec) => <>{ comma( Number(rec?.qty ||  0),  2, 2 )}</>,
+    render: (_, rec) => <>{comma(Number(rec?.qty || 0), 3, 2)}</>,
   },
   {
     title: "ราคาซื้อ",
@@ -267,7 +267,7 @@ export const productColumn = ({handleRemove},optionsItems) => [
     editable: true,
     required: true,
     type:'number',
-    render: (_, rec) => <>{ comma( Number(rec?.buyprice ||  0),  2, 2 )}</>,
+    render: (_, rec) => <>{comma(Number(rec?.buyprice || 0), 3, 2)}</>,
   },
   {
     title: "หน่วยสินค้า",

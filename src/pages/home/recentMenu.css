@@ -1,0 +1,76 @@
+.pv-recent-menu {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid #dce9e1;
+}
+
+.pv-recent-menu h2 {
+  margin: 0 0 8px;
+  text-align: center;
+  color: #456151;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pv-recent-menu ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pv-recent-menu li {
+  display: inline-flex;
+  max-width: 100%;
+  border: 1px solid #c5dfd0;
+  border-radius: 8px;
+  background: #f1f7f3;
+}
+
+.pv-recent-menu a,
+.pv-recent-menu button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  color: #285b40;
+}
+
+.pv-recent-menu a {
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 9px;
+  border-radius: 7px 0 0 7px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.pv-recent-menu a > span,
+.pv-recent-menu .nav-ico {
+  display: inline-flex;
+  font-size: 14px;
+}
+
+.pv-recent-menu button {
+  flex-shrink: 0;
+  width: 30px;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid #c5dfd0;
+  border-radius: 0 7px 7px 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.pv-recent-menu :is(a, button):hover {
+  color: #15492e;
+  background: #e3f2e9;
+}
+
+.pv-recent-menu :is(a, button):focus-visible {
+  outline: 2px solid #006838;
+  outline-offset: 1px;
+}

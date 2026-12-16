@@ -13,6 +13,7 @@ import {
   Typography,
 } from "antd";
 import { formatMoney } from "../../../utils/util";
+import { confirmLineValues, warnLineValue } from "../../../utils/lineValueWarning";
 
 function ModalEditItem({
   open,
@@ -41,7 +42,9 @@ function ModalEditItem({
           <Button onClick={onCancel}>ปิด</Button>
           <Button
             type="primary"
-            onClick={onSaveEditItem}
+            onClick={async () => {
+              if (await confirmLineValues([editItemForm.getFieldsValue()])) onSaveEditItem();
+            }}
             disabled={!editingItem}
             loading={savingEditItem}
           >
@@ -80,6 +83,7 @@ function ModalEditItem({
                     rules={[{ required: true, message: "กรุณาระบุจำนวน" }]}
                   >
                     <InputNumber
+                      onBlur={(event) => warnLineValue("qty", event.target.value)}
                       min={0}
                       controls={false}
                       className="width-100 input-40"
@@ -93,6 +97,7 @@ function ModalEditItem({
                     rules={[{ required: true, message: "กรุณาระบุราคาขาย" }]}
                   >
                     <InputNumber
+                      onBlur={(event) => warnLineValue("price", event.target.value)}
                       min={0}
                       controls={false}
                       className="width-100 input-40"

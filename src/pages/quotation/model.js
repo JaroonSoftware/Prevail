@@ -169,7 +169,7 @@ export const productColumn = ({ handleRemove }, optionsItems) => [
     editable: true,
     required: true,
     type: "number",
-    render: (_, rec) => <>{comma(Number(rec?.price || 0), 2, 2)}</>,
+    render: (_, rec) => <>{comma(Number(rec?.price || 0), 3, 2)}</>,
   },
   {
     title: "หน่วยสินค้า",

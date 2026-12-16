@@ -26,6 +26,7 @@ import OptionService from "../../service/Options.service";
 import dayjs from "dayjs";
 import "./item-form.css";
 import { saveWithDuplicateWarning } from "./saveWithDuplicateWarning";
+import { confirmLineValues, warnLineValue } from "../../utils/lineValueWarning";
 
 /* จำนวนช่องชื่อย่อยที่ให้กรอก */
 const ALIAS_SLOTS = 5;
@@ -126,6 +127,7 @@ const ItemsManage = ({ embedded = false, initialItem = {}, onSaved, onCancel, on
     if (savingRef.current) return;
     let values;
     try { values = await form.validateFields(); } catch { return; }
+    if (!(await confirmLineValues([values], ["buyprice", "price"]))) return;
     if (savingRef.current) return;
     savingRef.current = true; setSaving(true); onBusyChange?.(true);
     const source = { ...formDetail, ...values, stcode: String(values.stcode || '').trim() };
@@ -275,12 +277,12 @@ const ItemsManage = ({ embedded = false, initialItem = {}, onSaved, onCancel, on
         </Col>
         <Col xs={24} sm={24} md={12} lg={12} xl={12} xxl={4}>
           <Form.Item label="ราคาซื้อ" name="buyprice">
-            <Input placeholder="กรอกราคาซื้อ" />
+            <Input placeholder="กรอกราคาซื้อ" onBlur={(e) => warnLineValue("buyprice", e.target.value)} />
           </Form.Item>
         </Col>
         <Col xs={24} sm={24} md={12} lg={12} xl={12} xxl={4}>
           <Form.Item label="ราคาขาย (สำหรับสร้างแคตตาล็อค)" name="price">
-            <Input placeholder="กรอกราคาขายสำหรับสร้างแคตตาล็อค" />
+            <Input placeholder="กรอกราคาขายสำหรับสร้างแคตตาล็อค" onBlur={(e) => warnLineValue("price", e.target.value)} />
           </Form.Item>
         </Col>
         <Col xs={24} sm={24} md={4} lg={4}>

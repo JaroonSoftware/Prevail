@@ -1,6 +1,7 @@
 import DocumentNumberPreview from "../../components/DocumentNumberPreview";
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useEffect, useState } from "react";
+import { confirmLineValues } from "../../utils/lineValueWarning";
 import {
   Button,
   DatePicker,
@@ -219,7 +220,7 @@ function PurchaseOrderManage() {
   const handleConfirm = () => {
     form
       .validateFields()
-      .then((v) => {
+      .then(async (v) => {
         if (listDetail.length < 1) throw new Error("กรุณาเพิ่ม รายการขาย");
 
         const header = {
@@ -231,6 +232,7 @@ function PurchaseOrderManage() {
           remark: form.getFieldValue("remark"),
         };
         const detail = listDetail;
+        if (!(await confirmLineValues(detail, ["qty", "buyprice"]))) return;
 
         const parm = { header, detail };
         // console.log(parm)

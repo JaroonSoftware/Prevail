@@ -19,6 +19,7 @@ const STATUS = {
 export default function DailyOrderDashboard() {
   const [date, setDate] = useState(dayjs());
   const [rows, setRows] = useState([]);
+  const [netSales, setNetSales] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [filter, setFilter] = useState("none");
@@ -35,6 +36,7 @@ export default function DailyOrderDashboard() {
       const r = await api.get(`/dashboard/daily-orders.php?date=${date.format("YYYY-MM-DD")}`, { ignoreLoading: true });
       if (request !== requestId.current) return;
       setRows(r?.data?.data || []);
+      setNetSales(r?.data?.net_sales ?? null);
       setError(null);
       setUpdatedAt(dayjs());
     } catch (e) {
@@ -48,6 +50,7 @@ export default function DailyOrderDashboard() {
   useEffect(() => {
     const requests = requestId;
     setRows([]);
+    setNetSales(null);
     setUpdatedAt(null);
     load();
     const t = setInterval(() => load(true), 120000);
@@ -116,26 +119,30 @@ export default function DailyOrderDashboard() {
   return (
     <Flex vertical gap={12} style={{ padding: 8 }}>
       <Flex justify="space-between" align="center" wrap="wrap" gap={8}>
-        <Typography.Title level={3} className="m-0 !text-zinc-800">ติดตามเอกสารลูกค้ารายวัน</Typography.Title>
+        <Typography.Title level={3} className="m-0 !text-zinc-800">Dashboard รายวัน</Typography.Title>
         <Flex gap={8} wrap="wrap" align="center">
           <span>วันที่รายงาน</span>
           <DatePicker value={date} format="DD/MM/YYYY" allowClear={false} onChange={(d) => d && setDate(d)} />
           <Button icon={<ReloadOutlined />} onClick={() => load()} loading={loading}>รีเฟรช</Button>
         </Flex>
       </Flex>
-      <Typography.Text type="secondary">
-        แสดงเฉพาะลูกค้าที่ติ๊ก "รับแจ้งเตือนรายงานทุกวัน" ในหน้าข้อมูลลูกค้า
-        {updatedAt && ` · อัปเดต ${updatedAt.format("HH:mm")} (รีเฟรชเองทุก 2 นาที)`}
-      </Typography.Text>
+      {updatedAt && <Typography.Text type="secondary">
+        อัปเดต {updatedAt.format("HH:mm")} (รีเฟรชเองทุก 2 นาที)
+      </Typography.Text>}
       {error && <Alert type="error" showIcon message={error} />}
 
       <Tabs defaultActiveKey="sales" items={[
         {
           key: "sales",
-          label: "ลูกค้าที่ยังไม่ออกใบขายสินค้า",
+          label: "ขาย",
           children: <Flex vertical gap={12}>
+      <Card size="small" loading={loading && netSales === null}>
+        <Statistic title="ยอดขายสุทธิ" value={netSales ?? "—"} precision={2} suffix="บาท" />
+        <Typography.Text type="secondary">รวมลูกค้าทุกราย ตามวันที่ใบส่งของ หลังหักส่วนลดและรวม VAT</Typography.Text>
+      </Card>
+      <Typography.Title level={5} className="!mb-0">ติดตามใบขายสินค้า</Typography.Title>
       <Typography.Text type="secondary">
-        นับใบขายตามวันที่นัดส่ง {date.format("DD/MM/YYYY")} (ไม่นับใบที่ยกเลิก)
+        ลูกค้าที่รับแจ้งเตือนรายวัน · นับใบขายตามวันที่นัดส่ง {date.format("DD/MM/YYYY")} (ไม่นับใบที่ยกเลิก)
       </Typography.Text>
       <Row gutter={[12, 12]}>
         {stat("none", "ยังไม่ออกใบขาย", "#cf1322")}
@@ -160,10 +167,11 @@ export default function DailyOrderDashboard() {
         },
         {
           key: "delivery",
-          label: "ลูกค้าที่ยังไม่ออกใบส่งของ",
+          label: "ส่งสินค้า",
           children: <Flex vertical gap={12}>
+      <Typography.Title level={5} className="!mb-0">ติดตามใบส่งของ</Typography.Title>
       <Typography.Text type="secondary">
-        ใช้ลูกค้าที่รับแจ้งเตือนรายงานทุกวันชุดเดียวกัน · นับตามวันที่ใบส่งของ {date.format("DD/MM/YYYY")} (ไม่นับใบที่ยกเลิก)
+        ลูกค้าที่รับแจ้งเตือนรายวัน · นับตามวันที่ใบส่งของ {date.format("DD/MM/YYYY")} (ไม่นับใบที่ยกเลิก)
       </Typography.Text>
       <Row gutter={[12, 12]}>
         {[

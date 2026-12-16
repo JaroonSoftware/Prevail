@@ -25,6 +25,7 @@ const DeliveryNoteService = () => {
   
 
   return {
+    changeCustomer: (data) => api.post('/deliverynote/change-customer.php', data, { ignoreLoading: true }),
     recordPrint: (code, eventId) => api.post('/deliverynote/record-print.php', { code, eventId }),
     create,
     update,

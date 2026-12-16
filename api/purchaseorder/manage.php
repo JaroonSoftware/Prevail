@@ -68,7 +68,7 @@ try {
             $val = (object)$val;
             $stmt->bindParam(":pocode", $pocode, PDO::PARAM_STR);
             $stmt->bindParam(":stcode", $val->stcode, PDO::PARAM_STR);
-            $stmt->bindParam(":qty", $val->qty, PDO::PARAM_INT);
+            $stmt->bindParam(":qty", $val->qty, PDO::PARAM_STR);
             $stmt->bindParam(":price", $val->buyprice, PDO::PARAM_STR);
             $stmt->bindParam(":unit", $val->unit, PDO::PARAM_STR);
             $stmt->bindParam(":discount", $val->discount, PDO::PARAM_INT);
@@ -210,11 +210,11 @@ try {
             $stmt5->bindParam(":pocode", $header->pocode, PDO::PARAM_STR);
             $stmt5->bindParam(":stcode", $val->stcode, PDO::PARAM_STR);
             $stmt5->bindParam(":unit", $val->unit, PDO::PARAM_STR);
-            $stmt5->bindParam(":qty", $val->qty, PDO::PARAM_INT);
+            $stmt5->bindParam(":qty", $val->qty, PDO::PARAM_STR);
             $stmt5->bindParam(":price", $val->buyprice, PDO::PARAM_STR);
             $stmt5->bindParam(":discount", $val->discount, PDO::PARAM_INT);
             $stmt5->bindParam(":vat", $val->vat, PDO::PARAM_INT);
-            $stmt5->bindParam(":recamount", $val->recamount, PDO::PARAM_INT);
+            $stmt5->bindParam(":recamount", $val->recamount, PDO::PARAM_STR);
 
             if (!$stmt5->execute()) {
                 $error = $conn->errorInfo();

@@ -1,6 +1,7 @@
 import DocumentNumberPreview from "../../components/DocumentNumberPreview";
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useEffect, useState } from "react";
+import { confirmLineValues, lineInputProps } from "../../utils/lineValueWarning";
 import {
   Button,
   DatePicker,
@@ -284,7 +285,7 @@ function BillingnoteManage() {
   const handleConfirm = () => {
     form
       .validateFields()
-      .then((v) => {
+      .then(async (v) => {
         if (listDetail.length < 1) throw new Error("กรุณาเพิ่ม รายการขาย");
 
         const header = {
@@ -296,6 +297,7 @@ function BillingnoteManage() {
           discount: form.getFieldValue("discount"),
         };
         const detail = listDetail;
+        if (!(await confirmLineValues(detail))) return;
 
         const parm = { header, detail };
         // console.log(detail);
@@ -309,7 +311,7 @@ function BillingnoteManage() {
             });
           })
           .catch((err) => {
-            message.error("Request Billing Note fail.");
+            message.error(err?.response?.data?.message || "บันทึกใบวางบิลไม่สำเร็จ");
             console.warn(err);
           });
       })
@@ -409,6 +411,7 @@ function BillingnoteManage() {
           ...col,
           render: (_, record) => (
             <InputNumber
+              {...lineInputProps(col.key, record[col.key])}
               size="small"
               min={0}
               controls={false}

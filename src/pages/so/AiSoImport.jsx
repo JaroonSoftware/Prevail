@@ -60,7 +60,8 @@ function AiSoImport() {
       try {
         const res = await aiService.importFile(job.file);
         const data = res?.data?.data;
-        patchJob(job.uid, { state: data?.need_customer ? "need_customer" : "done", data, file: null });
+        patchJob(job.uid, { state: data?.need_customer ? "need_customer" : "done", data,
+          file: data?.requires_source ? job.file : null });
       } catch (err) {
         // บอกสาเหตุเป็นภาษาไทย + เวลาที่รอ (ล้มทันที = เน็ต/เซิร์ฟเวอร์ไม่ตอบ, ล้มหลังรอนาน = เซิร์ฟเวอร์ตัดการเชื่อมต่อเพราะอ่านไฟล์นานเกิน)
         const secs = Math.round((Date.now() - t0) / 1000);
@@ -87,8 +88,8 @@ function AiSoImport() {
   const handlePickCustomer = async (job, cuscode) => {
     patchJob(job.uid, { state: "reading" });
     try {
-      const res = await aiService.importWithCustomer(job.data.import_id, cuscode);
-      patchJob(job.uid, { state: "done", data: res?.data?.data });
+      const res = await aiService.importWithCustomer(job.data.import_id, cuscode, job.file);
+      patchJob(job.uid, { state: "done", data: res?.data?.data, file: null });
     } catch (err) {
       patchJob(job.uid, { state: "need_customer", error: err?.response?.data?.message || "สร้างใบขายสินค้าไม่สำเร็จ" });
     }
@@ -193,6 +194,9 @@ function AiSoImport() {
                 <Alert type="warning" showIcon
                   message={`หาลูกค้าในระบบไม่เจอ: “${job.data?.document?.customer?.name || "ไม่ระบุชื่อ"}” — เลือกลูกค้า แล้วระบบจะจำชื่อนี้ไว้ใช้ครั้งหน้า`}
                   description={job.error || `พบ ${job.data?.document?.orders?.length || 0} ใบสั่ง`} />
+                {job.data?.requires_source && <Typography.Text type="secondary">
+                  เลือกลูกค้าเพื่อบันทึกไฟล์ต้นฉบับพร้อมร่างใบขาย หากปิดหน้านี้ก่อน ต้องเลือกไฟล์ใหม่เมื่อกลับมา
+                </Typography.Text>}
                 {!!job.data?.candidates?.length && (
                   <Space wrap>
                     <span>ชื่อใกล้เคียง:</span>

@@ -9,6 +9,7 @@ import ItemsManage from "../items/MyManage";
       เลือกลูกค้า ตรวจอีกครั้ง แล้วกด Save ที่หน้านั้น
    ============================================================================ */
 import React, { useMemo, useState } from "react";
+import { confirmLineValues, lineInputProps } from "../../utils/lineValueWarning";
 import { useNavigate } from "react-router-dom";
 import {
   Alert, Button, Card, Checkbox, DatePicker, Flex, Input, InputNumber, Segmented,
@@ -146,6 +147,7 @@ function AiCatalogImport() {
     });
     if (!chosen.length && !pendingRows.length) return message.warning("ยังไม่ได้เลือกรายการที่จะนำเข้า");
     if (chosen.some((l) => l.price == null)) return message.warning("มีรายการที่เลือกแต่ยังไม่มีราคา");
+    if (!(await confirmLineValues(chosen, ["price"], "นำเข้าต่อ"))) return;
 
     /* จำชื่อในไฟล์ที่ผู้ใช้แก้/ยืนยัน + ตั้งหมวดให้สินค้าที่ยังไม่มีหมวด (ไม่สำเร็จก็ไปต่อได้) */
     try {
@@ -198,7 +200,7 @@ function AiCatalogImport() {
       render: (_, l) => <>{l.name}{l.name_en && <div style={{ color: "#8c8c8c", fontSize: 12 }}>{l.name_en}</div>}</> },
     { title: "หน่วย", dataIndex: "unit", width: 70 },
     { title: "ราคา", key: "price", width: 110,
-      render: (_, l) => <InputNumber size="small" min={0} value={l.price} style={{ width: 95 }}
+      render: (_, l) => <InputNumber {...lineInputProps("price", l.price)} size="small" min={0} value={l.price} style={{ width: 95 }}
         onChange={(v) => patch(l.idx, { price: v })} /> },
     { title: "สินค้าในระบบ", key: "stcode", width: 330,
       render: (_, l) => (

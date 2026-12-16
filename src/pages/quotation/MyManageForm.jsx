@@ -19,6 +19,7 @@ import {
   Table
 } from "antd";
 import { useState, useEffect, useRef } from "react";
+import { confirmLineValues } from "../../utils/lineValueWarning";
 import OptionService from "../../service/Options.service";
 import QuotationService from "../../service/Quotation.service";
 import dayjs from "dayjs";
@@ -163,7 +164,7 @@ export default function ItemsManageForm({
 
     form
       .validateFields()
-      .then((v) => {
+      .then(async (v) => {
         if (savingRef.current) return;
         if (listDetail.length < 1)
           throw (errormessage = "กรุณาเพิ่มรายการสินค้า");
@@ -177,6 +178,7 @@ export default function ItemsManageForm({
           remark: form.getFieldValue("remark"),
         };
         const detail = listDetail;
+        if (!(await confirmLineValues(detail, ["price"]))) return;
 
         const parm = { header, detail };
         // console.log(parm)

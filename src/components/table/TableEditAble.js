@@ -13,6 +13,7 @@ import { CheckOutlined, CloseOutlined, SearchOutlined } from "@ant-design/icons"
 import { MenuOutlined } from "@ant-design/icons";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { needsLineValue, warnLineValue } from "../../utils/lineValueWarning";
 
 export const EditableRow = ({ index, ...props }) => {
   const [form] = Form.useForm();
@@ -80,6 +81,7 @@ export const EditableCell = ({
     if (savedRef.current) return;
     savedRef.current = true;
     try {
+      warnLineValue(dataIndex, form.getFieldValue(dataIndex));
       const values = await form.validateFields();
       setEditing(false);
       handleEditCell({
@@ -315,6 +317,7 @@ export const EditableCell = ({
     }
   };
 
+  const missingValue = ["qty", "price", "buyprice"].includes(dataIndex) && needsLineValue(record?.[dataIndex]);
   let childNode = children;
   if (editable) {
     childNode = editing ? (
@@ -501,11 +504,12 @@ export const EditableCell = ({
     ) : (
       <div
         className="editable-cell-value-wrap"
+        title={missingValue ? `กรุณากรอก${title}ให้มากกว่า 0` : undefined}
         tabIndex={0}
         style={{
           paddingRight: 8,
           height: !!fieldType ? 64 : 32,
-          border: "1px solid #eee",
+          border: missingValue ? "1px solid #d48806" : "1px solid #eee",
           borderRadius: 6,
           lineHeight: "1.4rem",
           outline: "none",

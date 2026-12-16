@@ -72,9 +72,10 @@ try {
         }
 
         /* ใบขายที่ยังไม่ยืนยัน ห้ามออกใบส่งของ */
-        $stmtSo = $conn->prepare("SELECT doc_status, active_status FROM somaster WHERE socode = :s FOR UPDATE");
+        $stmtSo = $conn->prepare("SELECT doc_status, active_status, cuscode FROM somaster WHERE socode = :s FOR UPDATE");
         $stmtSo->execute(['s' => $socodeSrc]);
         $sourceOrder = $stmtSo->fetch(PDO::FETCH_ASSOC);
+        if ($sourceOrder && $sourceOrder['cuscode'] !== ((object)$header)->cuscode) throw new Exception('ลูกค้าในใบขายเปลี่ยนไป กรุณาโหลดใบขายใหม่');
         if (!$sourceOrder || $sourceOrder['active_status'] !== 'Y' || $sourceOrder['doc_status'] === 'ยกเลิก') throw new PDOException("ใบขายสินค้า $socodeSrc ถูกยกเลิกหรือไม่ได้เปิดใช้งาน ไม่สามารถออกใบส่งของได้");
         if ($sourceOrder['doc_status'] === 'รอยืนยันใบขายสินค้า') throw new PDOException("ใบขายสินค้า $socodeSrc ยังไม่ได้ยืนยัน กรุณายืนยันใบขายก่อนออกใบส่งของ");
 
@@ -206,6 +207,7 @@ try {
         $lockDn->execute(array('d' => $header->dncode));
         $lockedDn = $lockDn->fetch(PDO::FETCH_ASSOC);
         if (!$lockedDn) throw new Exception('ไม่พบใบส่งสินค้า');
+        if ($lockedDn['cuscode'] !== $header->cuscode) throw new Exception('ลูกค้าไม่ตรงกับใบส่งสินค้า กรุณาโหลดใหม่ หรือใช้ปุ่มเปลี่ยนลูกค้าในหน้าดูใบส่งสินค้า');
         $blockedStatuses = array('ชำระเงินไม่ครบ','ชำระเงินครบแล้ว','ชำระเงินยังไม่ครบ','ชำระครบแล้ว','ยกเลิก');
         if (in_array($lockedDn['doc_status'], $blockedStatuses, true)) throw new Exception('สถานะเอกสารไม่อนุญาตให้แก้ไข');
         $linkedReceipts = array();
@@ -470,7 +472,7 @@ try {
     } else  if ($_SERVER["REQUEST_METHOD"] == "GET") {
         $code = $_GET["code"];
         $discountFields = so_discount_ready($conn) ? 'a.discount_pct, a.discount,' : '';
-        $sql = "SELECT *, $discountFields a.remark,co.county_name,a.doc_status, a.issue_status,a.created_date, a.updated_date,
+        $sql = "SELECT *, $discountFields a.cuscode, a.remark,co.county_name,a.doc_status, a.issue_status,a.created_date, a.updated_date,
         concat(IFNULL(u.firstname, ''), ' ', IFNULL(u.lastname, '')) as created_by,concat(IFNULL(u2.firstname, ''), ' ', IFNULL(u2.lastname, '')) as updated_by ";
         $sql .= " FROM `dnmaster` as a ";
         $sql .= " left outer join `customer` as c on (a.cuscode)=(c.cuscode)";
@@ -488,7 +490,16 @@ try {
         $header = $stmt->fetch(PDO::FETCH_ASSOC);
         if ($header) {
             $user = prevail_current_user($conn, $token);
-            $header["can_cancel"] = !empty(role_permission($conn, $user["type"])["delivery-note"]["delete"]);
+            $permissions = role_permission($conn, $user["type"]);
+            $header["can_cancel"] = !empty($permissions["delivery-note"]["delete"]);
+            $header["can_change_customer"] = !empty($permissions['delivery-note']['edit']) && !empty($permissions['sales-order']['edit']);
+            if ($conn->query("SHOW TABLES LIKE 'delivery_customer_change'")->fetchColumn()) {
+                $history = $conn->prepare("SELECT h.old_customer,h.new_customer,h.sales_orders,h.price_mode,h.changed_at,
+                    COALESCE(u.username,h.changed_by) AS actor FROM delivery_customer_change h LEFT JOIN user u ON u.code=h.changed_by
+                    WHERE h.dncode=? ORDER BY h.id DESC");
+                $history->execute([$code]);
+                $header['customer_history'] = $history->fetchAll(PDO::FETCH_ASSOC);
+            }
         }
 
         $sql = "SELECT a.code,a.dncode,a.stcode,a.socode, a.price, a.unit, a.qty ,i.stname,a.del_qty";

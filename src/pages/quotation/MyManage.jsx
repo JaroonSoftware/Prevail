@@ -1,5 +1,6 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useEffect, useState } from "react";
+import { confirmLineValues } from "../../utils/lineValueWarning";
 import {
   Button,
   DatePicker,
@@ -123,7 +124,7 @@ function QuotationManage() {
 
     form
       .validateFields()
-      .then((v) => {
+      .then(async (v) => {
         if (listDetail.length < 1)
           throw (errormessage = "กรุณาเพิ่มรายการสินค้า");
 
@@ -136,6 +137,7 @@ function QuotationManage() {
           remark: form.getFieldValue("remark"),
         };
         const detail = listDetail;
+        if (!(await confirmLineValues(detail, ["price"]))) return;
 
         const parm = { header, detail };
         // console.log(parm)
