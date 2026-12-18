@@ -5,11 +5,11 @@ import ReceiptService from "../../service/Receipt.service";
 
 export const isCancelled = (row) => row?.active_status === "N" || row?.doc_status === "ยกเลิก";
 
-export function ReceiptFiles({ files, onChange, disabled }) {
+export function ReceiptFiles({ files, onChange, disabled, optional = false }) {
   return (
     <div style={{ padding: 16, background: "#fff", border: "1px solid #d9d9d9", borderRadius: 8 }}>
-      <strong>ไฟล์แนบใบเสร็จรับเงิน <span style={{ color: "#cf1322" }}>*</span></strong>
-      <p>แนบอย่างน้อย 1 ไฟล์ก่อนบันทึก ระบบจะอัปโหลดพร้อมสร้างใบเสร็จ</p>
+      <strong>ไฟล์แนบใบเสร็จรับเงิน {!optional && <span style={{ color: "#cf1322" }}>*</span>}</strong>
+      <p>{optional ? "แนบหรือไม่แนบก็ได้" : "แนบอย่างน้อย 1 ไฟล์ก่อนบันทึก"} ระบบจะอัปโหลดพร้อมสร้างใบเสร็จ</p>
       <Upload name="files" aria-label="ไฟล์แนบใบเสร็จ" multiple disabled={disabled} fileList={files}
         beforeUpload={(file) => {
           if (file.size > 0) return false;
@@ -28,7 +28,9 @@ export function CancelReceipt({ receipt, onCancelled }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   if (!receipt?.recode || isCancelled(receipt) || !receipt.can_cancel) return null;
-  const paid = receipt.has_payment || receipt.doc_status !== "รอชำระเงิน";
+  /* บิลเงินสดรับเงินทันทีที่ออกบิล จึงยกเลิกได้ทั้งใบ */
+  const cash = !!receipt.is_cash;
+  const paid = !cash && (receipt.has_payment || receipt.doc_status !== "รอชำระเงิน");
   const cancel = async () => {
     if (busy || paid) return;
     setBusy(true);
@@ -52,8 +54,9 @@ export function CancelReceipt({ receipt, onCancelled }) {
         okText="ยืนยันยกเลิกใบเสร็จ" cancelText="กลับ" okButtonProps={{ danger: true }}
         cancelButtonProps={{ disabled: busy }} confirmLoading={busy} onOk={cancel}
         onCancel={() => { if (!busy) setOpen(false); }}>
-        ระบบจะเก็บใบเสร็จและไฟล์แนบไว้ดูย้อนหลัง และคืนใบวางบิลที่เกี่ยวข้องให้พร้อมออกใบเสร็จใหม่
-        หากไม่มีใบเสร็จอื่นอ้างอิงอยู่
+        {cash
+          ? "บิลเงินสดนี้รับชำระเงินแล้ว ระบบจะเก็บประวัติการรับเงินไว้ดูย้อนหลัง และคืนใบส่งของให้วางบิลหรือออกบิลเงินสดใหม่ได้ กรุณาคืนเงินลูกค้าตามจริง"
+          : "ระบบจะเก็บใบเสร็จและไฟล์แนบไว้ดูย้อนหลัง และคืนใบวางบิลที่เกี่ยวข้องให้พร้อมออกใบเสร็จใหม่ หากไม่มีใบเสร็จอื่นอ้างอิงอยู่"}
       </Modal>
     </>
   );

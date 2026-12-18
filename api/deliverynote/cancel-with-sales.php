@@ -16,7 +16,9 @@ function cancel_delivery_with_sales(PDO $conn, string $dncode, int $user): array
         AND EXISTS (SELECT 1 FROM bl_detail d WHERE d.blcode = b.blcode AND d.dncode = :d)
         ORDER BY b.blcode FOR UPDATE");
     $stmt->execute(['d' => $dncode]);
-    if ($stmt->fetch(PDO::FETCH_ASSOC)) throw new RuntimeException('กรุณานำใบส่งสินค้าออกจากใบวางบิลหรือยกเลิกใบวางบิลก่อน');
+    $bill = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($bill && strpos($bill['blcode'], 'RE') === 0) throw new RuntimeException("กรุณายกเลิกบิลเงินสด {$bill['blcode']} ก่อน");
+    if ($bill) throw new RuntimeException('กรุณานำใบส่งสินค้าออกจากใบวางบิลหรือยกเลิกใบวางบิลก่อน');
 
     $stmt = $conn->prepare('SELECT socode FROM dndetail WHERE dncode = :d ORDER BY socode, code FOR UPDATE');
     $stmt->execute(['d' => $dncode]);

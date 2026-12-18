@@ -282,9 +282,25 @@ try {
         /* array_values กัน index ขาดช่วง (เช่นบางรายการไม่มีถุง) ทำให้ json_encode
            กลายเป็น object แทน array แล้วฝั่ง React map ไม่ได้ -> ฉลากหายทั้งชุด */
         $listbarcode = array_values(array_map('array_values', $listbarcode));
+        /* วันที่ส่ง (somaster.deldate) สำหรับพิมพ์บนสติ๊กเกอร์ */
+        $delSt = $conn->prepare("SELECT deldate FROM somaster WHERE socode = :s");
+        $delCache = array();
+        foreach ($listbarcode as &$grp) {
+            if (!is_array($grp)) continue;
+            foreach ($grp as &$lb) {
+                $so = (string)($lb['socode'] ?? '');
+                if (!array_key_exists($so, $delCache)) {
+                    $delSt->execute(array('s' => $so));
+                    $delCache[$so] = $delSt->fetchColumn() ?: '';
+                }
+                $lb['deldate'] = $delCache[$so];
+            }
+            unset($lb);
+        }
+        unset($grp);
         /* เที่ยวรถของลูกค้า (เช่น "5.ป่าตอง-กมลา") สำหรับพิมพ์บนสติ๊กเกอร์ — ยังไม่รัน sql/2026-11-11_delivery_trip.sql ก็ไม่แสดง */
         if ($conn->query("SHOW COLUMNS FROM customer LIKE 'trip_id'")->fetch()) {
-            $tripSt = $conn->prepare("SELECT CONCAT(t.trip_no, '.', t.trip_name) FROM customer c
+            $tripSt = $conn->prepare("SELECT t.trip_no, t.trip_name FROM customer c
                                       JOIN delivery_trip t ON t.trip_id = c.trip_id AND t.active_status = 'Y' WHERE c.cuscode = :c");
             $tripCache = array();
             foreach ($listbarcode as &$grp) {
@@ -293,9 +309,12 @@ try {
                     $cc = (string)($lb['cuscode'] ?? '');
                     if (!array_key_exists($cc, $tripCache)) {
                         $tripSt->execute(array('c' => $cc));
-                        $tripCache[$cc] = $tripSt->fetchColumn() ?: '';
+                        $tripCache[$cc] = $tripSt->fetch(PDO::FETCH_ASSOC) ?: null;
                     }
-                    $lb['trip'] = $tripCache[$cc];
+                    $t = $tripCache[$cc];
+                    $lb['trip'] = $t ? $t['trip_no'] . '.' . $t['trip_name'] : '';
+                    $lb['trip_no'] = $t ? $t['trip_no'] : '';
+                    $lb['trip_name'] = $t ? $t['trip_name'] : '';
                 }
                 unset($lb);
             }

@@ -25,6 +25,10 @@ export const componentsEditable = {
   body: { row: EditableRow, cell: EditableCell },
 };
 
+/** เงื่อนไขการชำระเงิน ใช้ทั้งหน้าสร้าง/แก้ไขและช่องค้นหา */
+export const paymentOptions = ["เงินสด", "30 วัน", "45 วัน", "60 วัน", "90 วัน", "120 วัน"]
+  .map((value) => ({ value, label: value }));
+
 /** get sample column */
 export const accessColumn = ({handleEdit, handleDelete, handleView, handlePrint}) => [
   {render: (value) => <DocumentLink type="blcode" code={value} />,
@@ -59,6 +63,23 @@ export const accessColumn = ({handleEdit, handleDelete, handleView, handlePrint}
       showTitle: false,
     },
     render: (v) => <Tooltip placement="topLeft" title={v}>{v}</Tooltip>, 
+  },
+  {
+    title: "เงื่อนไขการชำระเงิน",
+    dataIndex: "payment",
+    key: "payment",
+    width: 170,
+    // เงินสด = 0 วัน แล้วเรียงตามจำนวนวันเครดิต
+    sorter: (a, b) => (parseInt(a.payment, 10) || 0) - (parseInt(b.payment, 10) || 0),
+    render: (v) => v || "-",
+  },
+  {
+    title: "วันครบกำหนดชำระเงิน",
+    dataIndex: "duedate",
+    key: "duedate",
+    width: 180,
+    sorter: (a, b) => (a.duedate || "").localeCompare(b.duedate || ""),
+    render: (v) => v && !v.startsWith("0000") ? dayjs(v).format("DD/MM/YYYY") : "-",
   },
   {
     title: "สถานะ",

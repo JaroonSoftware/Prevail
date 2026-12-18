@@ -1,7 +1,8 @@
 @media print {
   /* named page เฉพาะใบเสร็จ — ดูเหตุผลแบบเต็มใน print/delivery/delivery.css */
   @page rcp {
-    size: A4;
+    size: 9in 11in;
+    margin: 0;
     font-family: Tahoma, sans-serif;
   }
   .repv-pages {
@@ -15,8 +16,8 @@
   }
   .repv-pages { 
     letter-spacing: .48px;
-    width: 21cm; /* A4 width */
-    height: 29.7cm; /* A4 height */
+    width: 9in;
+    height: 10.98in;
     /* margin: 0px !important; */
     /* padding: 0px !important; */
     padding-inline: 0.15in;
@@ -48,7 +49,7 @@
   #repv.page-show {
     ---width-padding-param : 4mm;
     ---width-param : 0mm;
-    ---width-items : calc( 21cm - var(---width-param) );
+    ---width-items : calc( 9in - var(---width-param) );
     width: 100%;
     height: 100vh;
     position: relative;
@@ -63,16 +64,14 @@
   }
 
   #repv .title-preview { 
-    width: calc( 21cm + (var(---width-padding-param) * 2) ); /* A4 width */
+    width: calc( 9in + (var(---width-padding-param) * 2) );
     box-sizing: border-box;
   }
 
   #repv .layout-preview {
     padding: var(---width-padding-param);
-    width: calc( 21cm + (var(---width-padding-param) * 2) ); /* A4 width */
-    /* min-height: 29.7cm;*/
+    width: calc( 9in + (var(---width-padding-param) * 2) );
     height: auto; 
-    /* min-height: 29.7cm; */
     box-sizing: border-box;
     box-shadow: 1px 1px 2px 1px #c5c7c5;
     border-radius: 4px;
@@ -87,8 +86,8 @@
     --receipt-text-size: 19px;
     font-size: var(--receipt-text-size);
     position: relative;
-    width: 21cm;
-    min-height: 29.7cm;
+    width: 9in;
+    min-height: 11in;
   }
 
   .repv-pages .print-logo {

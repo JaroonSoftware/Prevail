@@ -112,7 +112,7 @@ function BLPrintPreview() {
               60/3 ถ.กระ ต.ตลาดใหญ่ อ.เมือง จ.ภูเก็ต 83000
             </Typography.Text>
             <Typography.Text className="tx-info">
-              TEL: 076 641 117, 098 192 9391
+              โทร : 098 192 9391
             </Typography.Text>
           </Flex>
         </div>

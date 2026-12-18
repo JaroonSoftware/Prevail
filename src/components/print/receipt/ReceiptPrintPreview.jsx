@@ -1,54 +1,144 @@
 import "../print-font.css";
-/* eslint-disable react-hooks/exhaustive-deps */
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useParams } from "react-router-dom";
-// import ReactDOMServer from "react-dom/server";
 import { useReactToPrint } from "react-to-print";
 import "./receipt.css";
+import "../delivery/delivery-form.css";
+import "./receipt-form.css";
 import { Authenticate } from "../../../service/Authenticate.service";
-// import logo from "../../../assets/images/QRCODEDN.jpg";
-import { Button, Flex, Table, Typography, message, Row, Col } from "antd";
-import { column } from "./receipt.model";
+import { Button, Radio, Spin, message } from "antd";
 import thaiBahtText from "thai-baht-text";
 import dayjs from "dayjs";
 import { comma } from "../../../utils/util";
 import { roundBaht } from "../../../utils/deliveryAmounts";
 import { PiPrinterFill } from "react-icons/pi";
 import { LoadingOutlined } from "@ant-design/icons";
-import { Spin } from "antd";
 import ReceiptService from "../../../service/Receipt.service";
+import { defaultView, formatBE, itemName, paginate } from "./receipt.model";
 
 const reservice = ReceiptService();
+const money = (value) => comma(Number(value || 0), 2, 2);
+const customerAddress = (h) =>
+  [h.idno, h.road, h.subdistrict, h.district, h.province, h.zipcode].filter(Boolean).join(" ");
+
+function SheetHead({ header, page, total }) {
+  return (
+    <>
+      <div className="dnf-head">
+        <div className="dnf-co-th">บริษัท พรีเวล อินเตอร์เนชั่นแนล ฟู้ด จำกัด</div>
+        <div>60/3 ถ.กระ ต.ตลาดใหญ่ อ.เมือง จ.ภูเก็ต 83000</div>
+        <div>โทร : 098 192 9391</div>
+        <div className="dnf-title">{header.is_cash ? "ใบเสร็จรับเงิน (เงินสด)" : "ใบเสร็จรับเงิน"}</div>
+      </div>
+      <div className="dnf-info">
+        <div className="dnf-cus">
+          <div>ลูกค้า<span className="dnf-gap">{header.cuscode}</span></div>
+          <div>{header.prename} {header.cusname}</div>
+          <div>{customerAddress(header)}</div>
+          {header.remark && <div>{header.remark}</div>}
+        </div>
+        <div className="dnf-doc">
+          <div>เลขที่</div><div>{header.recode}</div>
+          <div>วันที่</div><div>{formatBE(header.redate)}</div>
+          {total > 1 && <><div>หน้า</div><div>{page}/{total}</div></>}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function SheetTable({ rows, itemized }) {
+  return (
+    <table className="dnf-table">
+      <colgroup>
+        <col style={{ width: "7%" }} />
+        <col />
+        {itemized && <col style={{ width: "12%" }} />}
+        {itemized && <col style={{ width: "14%" }} />}
+        {itemized && <col style={{ width: "11%" }} />}
+        <col style={{ width: "15%" }} />
+      </colgroup>
+      <thead>
+        <tr>
+          <th className="dnf-c">No.</th>
+          <th className="dnf-c">รายละเอียด</th>
+          {itemized && <th className="dnf-c" colSpan={2}>จำนวน</th>}
+          {itemized && <th className="dnf-r">หน่วยละ</th>}
+          <th className="dnf-r">จำนวนเงิน</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.no}>
+            <td className="dnf-c">{row.no}</td>
+            <td className="dnf-l">{row.name}</td>
+            {itemized && <td className="dnf-r">{comma(row.qty, 3, 3)}</td>}
+            {itemized && <td className="dnf-l">{row.unit}</td>}
+            {itemized && <td className="dnf-r">{money(row.price)}</td>}
+            <td className="dnf-r">{money(row.amount)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function SheetFoot({ header, itemized }) {
+  const discount = Number(header.total_discount || 0);
+  const net = roundBaht(Number(header.grand_total_price || 0));
+  return (
+    <>
+      <div className="dnf-rule" />
+      {discount > 0 && [["รวมเงิน", header.total_price], ["ส่วนลด", discount]].map(([label, value]) => (
+        <div className="dnf-total" key={label}>
+          <span /><span>{label}</span><span className="dnf-total-amt">{money(value)}</span>
+        </div>
+      ))}
+      <div className="dnf-total">
+        <span>({thaiBahtText(net) || "ศูนย์บาทถ้วน"}).</span>
+        <span>{discount > 0 ? "ยอดสุทธิ" : "รวมเป็นเงิน"}</span>
+        <span className="dnf-total-amt">{money(net)}</span>
+      </div>
+      <div className="dnf-rule" />
+      {itemized ? (
+        <div className="dnf-cheque">ได้รับสินค้าตามรายการข้างบนนี้ไว้ถูกต้อง</div>
+      ) : (
+        <div className="dnf-cheque">
+          {header.is_cash ? "☑" : "☐"} เงินสด &nbsp; ☐ เช็คเลขที่ ______________ ธนาคาร ______________ ลงวันที่ ___/___/___
+        </div>
+      )}
+      <div className="dnf-sign">
+        <span>{itemized ? "ผู้รับสินค้า" : "ผู้จ่ายเงิน"} ________________ วันที่ ___/___/___</span>
+        <span>ผู้รับเงิน ________________ วันที่ ___/___/___</span>
+      </div>
+    </>
+  );
+}
 
 function ReceiptPrintPreview() {
   const { code } = useParams();
   const componentRef = useRef(null);
-  const authService = Authenticate();
-  const [userInfo, setUserInfo] = useState(null);
+  const [data, setData] = useState(null);
+  const [view, setView] = useState(null);
+  const [printedAt, setPrintedAt] = useState(() => dayjs());
+  const [loading, setLoading] = useState(false);
+  const [userInfo] = useState(() => Authenticate().getUserInfo());
   const handlePrint = useReactToPrint({
-    documentTitle: "Print This Document",
-    onBeforePrint: () => handleBeforePrint(),
-    onAfterPrint: () => handleAfterPrint(),
+    documentTitle: code || "ใบเสร็จรับเงิน",
+    pageStyle: "@page { size: 9in 11in; margin: 0; } html, body { margin: 0; }",
     removeAfterPrint: true,
   });
-
-  const [hData, setHData] = useState({});
-  const [details, setDetails] = useState([]);
-
-  const columnDesc = column;
-
-  const [loading, setLoading] = useState(false);
 
   const printCurrentReceipt = async () => {
     setLoading(true);
     try {
-      const { header, detail } = (await reservice.get(code)).data.data;
+      const latest = (await reservice.get(code)).data.data;
       flushSync(() => {
-        setHData(header);
-        setDetails(detail);
+        setData(latest);
+        setPrintedAt(dayjs());
       });
-      if (header.active_status !== "N" && header.doc_status !== "ยกเลิก") {
+      if (latest.header.active_status !== "N" && latest.header.doc_status !== "ยกเลิก") {
         handlePrint(null, () => componentRef.current);
       }
     } catch {
@@ -58,303 +148,66 @@ function ReceiptPrintPreview() {
     }
   };
 
-  const handleAfterPrint = () => {
-    // setNewPageContent([]);
-  };
-  const handleBeforePrint = (e) => {
-    // console.log("before printing...")
-  };
-
   useEffect(() => {
-    const init = () => {
-      reservice
-        .get(code)
-        .then(async (res) => {
-          const {
-            data: { header, detail },
-          } = res.data;
+    let active = true;
+    reservice.get(code)
+      .then((res) => { if (active) setData(res.data.data); })
+      .catch(() => { if (active) message.error("โหลดข้อมูลใบเสร็จไม่สำเร็จ กรุณาลองใหม่"); });
+    return () => { active = false; };
+  }, [code]);
 
-          setHData(header);
-          setDetails(detail);
-        })
-        .catch((err) => {
-          console.log(err);
-          message.error("Error getting infomation Estimation.");
-        });
-    };
+  const header = data?.header || {};
+  if (header.active_status === "N" || header.doc_status === "ยกเลิก") return <p>ใบเสร็จนี้ถูกยกเลิกแล้ว ไม่สามารถพิมพ์ได้</p>;
 
-    init();
-    return () => {};
-  }, []);
-  useEffect(() => {
-    const users = authService.getUserInfo();
-    setUserInfo(users);
-
-    return () => {};
-  }, []);
-  const ContentHead = ({ page }) => {
-    return (
-      <Flex vertical style={{ textAlign: "center" }}>
-        <Typography.Text
-          className="tx-title"
-          strong
-          style={{ fontSize: 24, paddingTop: "40px", paddingBottom: "30px" }}
-        >
-          ใบเสร็จรับเงิน
-        </Typography.Text>
-        <Typography.Text className="tx-title" strong>
-          บริษัท พรีเวล อินเตอร์เนชั่นแนล ฟู้ด จำกัด
-        </Typography.Text>
-        <Typography.Text className="tx-info">
-          60/3 ถ.กระ ต.ตลาดใหญ่ อ.เมือง จ.ภูเก็ต 83000
-        </Typography.Text>
-        <Typography.Text className="tx-info">
-          โทร. 076-641117 แฟกซ์ : 076-214347
-        </Typography.Text>
-        <Typography.Text className="tx-info">
-          เลขประจำตัวผู้เสียภาษี : 0833556001953
-        </Typography.Text>
-        <Typography.Text
-          className="tx-info"
-          style={{ paddingTop: "20px", marginLeft: "100px" }}
-        >
-          วันที่ {dayjs(hData?.redate).format("DD/MM/YYYY")}
-        </Typography.Text>
-        <br></br>
-      </Flex>
-    );
-  };
-
-  const ContentHead2 = () => {
-    return (
-      <div className="print-title">
-        <Flex className="flex ps-3 grow-0" style={{ width: "60%" }}>
-          <Flex vertical>
-            <Typography.Text className="tx-info">
-              ได้รับเงินจาก ( Recived form ) :
-              <span style={{ paddingLeft: 22 }}>
-                {hData?.cuscode} {hData?.prename} {hData?.cusname}
-              </span>
-            </Typography.Text>
-            <Typography.Text className="tx-info" style={{ height: 21 }}>
-              <span></span>
-            </Typography.Text>
-            <Typography.Text className="tx-info">
-              <span>
-                <br></br>
-              </span>
-            </Typography.Text>
-          </Flex>
-        </Flex>
-      </div>
-    );
-  };
-
-  const discount = Number(hData?.total_discount ?? hData?.discount ?? 0);
-  const net = roundBaht(Number(hData?.grand_total_price ?? (Number(hData?.total_price || 0) - discount)));
-  const ReceiptSummary = () => {
-    return (
-      <>
-        {discount > 0 && [
-          ["ยอดก่อนหักส่วนลด", Number(hData.total_price)],
-          ["หักส่วนลดรวม", discount],
-        ].map(([label, amount]) => (
-          <Table.Summary.Row key={label}>
-            <Table.Summary.Cell index={0} align="right">{label}</Table.Summary.Cell>
-            <Table.Summary.Cell index={1} align="right">{comma(amount, 2, 2)}</Table.Summary.Cell>
-          </Table.Summary.Row>
-        ))}
-        <Table.Summary.Row style={{}}>
-          <Table.Summary.Cell
-            colSpan={1}
-            className="!align-top !ps-0   !pe-0"
-            style={{ height: 20 }}
-          >
-            <Flex
-              style={{
-                borderTop: "1px solid",
-                borderLeft: "1px solid",
-                borderBottom: "1px solid",
-              }}
-            >
-              <Typography.Text
-                className="tx-info "
-                style={{ marginLeft: 10, marginTop: 4 }}
-                strong
-              >
-                ({thaiBahtText(net) || "ศูนย์บาทถ้วน"}).
-              </Typography.Text>
-            </Flex>
-          </Table.Summary.Cell>
-          <Table.Summary.Cell colSpan={1} className="!align-top !ps-0   !pe-0">
-            <Flex
-              style={{
-                borderTop: "1px solid",
-                borderLeft: "1px solid",
-                borderRight: "1px solid",
-                borderBottom: "1px solid",
-              }}
-            >
-              <Typography.Text
-                className="tx-info "
-                style={{ marginLeft: 10, marginTop: 4 }}
-                strong
-              >
-                ยอดสุทธิ {comma(net, 2, 2)}
-              </Typography.Text>
-            </Flex>
-          </Table.Summary.Cell>
-        </Table.Summary.Row>
-        <Table.Summary.Row>
-          <Table.Summary.Cell colSpan={2}>
-            <Row style={{ paddingTop: 50, paddingLeft: 50 }}>
-              <Col className="!align-top" style={{ height: 20, width: 40 }}>
-                <Flex
-                  style={{
-                    borderTop: "1px solid",
-                    borderLeft: "1px solid",
-                    borderRight: "1px solid",
-                    borderBottom: "1px solid",
-                  }}
-                >
-                  <Typography.Text
-                    className="tx-info "
-                    style={{ marginLeft: 10, marginTop: 4 }}
-                    strong
-                  >
-                    <br></br>
-                  </Typography.Text>
-                </Flex>
-              </Col>
-              <Col
-                className="!align-top"
-                style={{ paddingLeft: 15, paddingTop: 5 }}
-              >
-                เงินสด
-              </Col>
-
-              <Col style={{ height: 20, width: 40 ,marginLeft: 40}}>
-                <Flex
-                  style={{
-                    borderTop: "1px solid",
-                    borderLeft: "1px solid",
-                    borderRight: "1px solid",
-                    borderBottom: "1px solid",
-                  }}
-                >
-                  <Typography.Text
-                    className="tx-info "
-                    style={{ marginLeft: 10, marginTop: 4 }}
-                    strong
-                  >
-                    <br></br>
-                  </Typography.Text>
-                </Flex>
-              </Col>
-              <Col
-                style={{ paddingLeft: 15, paddingTop: 5 }}
-              >
-                เลขที่เช็ค : ............. ธนาคาร : ..............
-              </Col>
-            </Row>
-            <Row style={{ paddingTop: 50, paddingLeft: 50 }}>
-
-              <Col
-                style={{ paddingLeft: 200, paddingTop: 5 }}
-              >
-                เช็คลงวันที่ : ........................................
-              </Col>
-            </Row>
-            <Row style={{ paddingTop: 50, paddingLeft: 50 }}>
-
-              <Col
-                style={{ paddingLeft: 320, paddingTop: 30 }}
-              >
-                .............................................<br></br>
-                ผู้รับเงิน / Cash Collector
-              </Col>
-            </Row>
-          </Table.Summary.Cell>
-        </Table.Summary.Row>
-      </>
-    );
-  };
-
-  const ContentBody = () => {
-    return (
-      <div>
-        <Table
-          size="small"
-          dataSource={details}
-          columns={columnDesc}
-          pagination={false}
-          rowKey={(row) => row.blcode || row.ivcode || row.stcode}
-          bordered={false}
-          locale={{
-            emptyText: <span>No data available, please add some data.</span>,
-          }}
-          onRow={(record, index) => {
-            return { className: "r-sub" };
-          }}
-          summary={ReceiptSummary}
-        />
-      </div>
-    );
-  };
-
-  const Pages = ({ pageNum = 1, total = 1 }) => (
-    <div ref={componentRef}>
-      <ContentData>
-        <ContentHead page={`${pageNum} of ${total}`} />
-        <ContentHead2 />
-        <ContentBody />
-      </ContentData>
-    </div>
-  );
-
-  const ContentData = ({ children, pageNum = 1, total = 1 }) => {
-    return (
-      <div className="repv-pages flex flex-col">
-        <div className="print-content">{children}</div>
-      </div>
-    );
-  };
-
-  if (hData?.active_status === "N" || hData?.doc_status === "ยกเลิก") return <p>ใบเสร็จนี้ถูกยกเลิกแล้ว ไม่สามารถพิมพ์ได้</p>;
+  const items = data?.items || [];
+  const itemized = items.length > 0 && (view || (header.is_cash ? "items" : defaultView(items))) === "items";
+  const pages = paginate(itemized
+    ? items.map((row) => ({
+      name: itemName(row), unit: row.unit, qty: Number(row.qty), price: Number(row.price),
+      amount: roundBaht(Number(row.qty) * Number(row.price)),
+    }))
+    : (data?.detail || []).map((row) => ({ name: row.dncode ? `ใบส่งของเลขที่ ${row.dncode}` : `ใบวางบิลเลขที่ ${row.blcode}`, amount: row.total_price })));
 
   return (
-    <>
-      {/* <Spin spinning={loading} indicator={<LoadingOutlined style={{ fontSize: 24, }} spin />} fullscreen /> */}
-      <div className="page-show" id="repv">
-        {loading && <Spin fullscreen indicator={<LoadingOutlined />} />}
-        <div className="title-preview">
-          <Button
-            className="bn-center  bg-blue-400"
-            disabled={!hData.recode}
-            loading={loading}
-            onClick={printCurrentReceipt}
-            icon={<PiPrinterFill style={{ fontSize: "1.1rem" }} />}
-          >
-            PRINT
-          </Button>
-        </div>
-        <div className="layout-preview">
-          <Pages />
-        </div>
-        {/* <div className='hidden'>
-                    <div ref={printRef}>
-                        {newPageContent?.map( (page, i) => ( 
-                        <div key={i}>
-                            <ContentData pageNum={i+1} total={(newPageContent.length)} > 
-                                {page?.map( (eml, ind) => (<div key={ind} dangerouslySetInnerHTML={{ __html: eml.outerHTML }} ></div>) )}
-                            </ContentData>
-                            {i < (newPageContent.length-1) && <div className='page-break'></div>}
-                        </div> 
-                        ))}
-                    </div>
-                </div> */}
+    <div className="page-show" id="repv">
+      {loading && <Spin fullscreen indicator={<LoadingOutlined />} />}
+      <div className="title-preview" style={{ display: "flex", gap: 12, alignItems: "center" }}>
+        <Button
+          className="bn-center  bg-blue-400"
+          disabled={!header.recode}
+          loading={loading}
+          onClick={printCurrentReceipt}
+          icon={<PiPrinterFill style={{ fontSize: "1.1rem" }} />}
+        >
+          PRINT
+        </Button>
+        {items.length > 0 && (
+          <Radio.Group value={itemized ? "items" : "bills"} onChange={(e) => setView(e.target.value)}>
+            <Radio.Button value="items">แสดงรายการสินค้า</Radio.Button>
+            <Radio.Button value="bills">{header.is_cash ? "แสดงตามใบส่งของ" : "แสดงตามใบวางบิล"}</Radio.Button>
+          </Radio.Group>
+        )}
       </div>
-    </>
+      <div className="layout-preview">
+        <div ref={componentRef}>
+          {pages.map((rows, index) => (
+            <div className="repv-pages flex flex-col" key={index}>
+              <div className="dnf">
+                <SheetHead header={header} page={index + 1} total={pages.length} />
+                <div className="dnf-body"><SheetTable rows={rows} itemized={itemized} /></div>
+                {index === pages.length - 1 && <SheetFoot header={header} itemized={itemized} />}
+                <div className="dnf-rule" />
+                <div className="dnf-printed">
+                  <span><span className="lb">พิมพ์โดย</span>{userInfo?.firstname}</span>
+                  <span><span className="lb">วันที่</span>{formatBE(printedAt)} {printedAt.format("HH:mm:ss")}</span>
+                  <span><span className="lb">บันทึกโดย</span>{header.created_by}</span>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Button, DatePicker, Empty, Form, Input, Select, message } from 'antd';
-import { PrinterOutlined, SearchOutlined } from '@ant-design/icons';
+import { FileExcelOutlined, SearchOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { requestService as api } from '../../../service/Request.service';
 import OptionService from '../../../service/Options.service';
@@ -15,14 +15,14 @@ const defaultFilters=()=>({date_from:dayjs().startOf('month').format('YYYY-MM-DD
 export default function SalesHistoryCustomerReport({ mode = 'customer' }){
   const REPORT_TITLE = REPORT_TITLES[mode] || REPORT_TITLES.customer;
   const [form]=Form.useForm();
-  const [customers,setCustomers]=useState([]),[loading,setLoading]=useState(false),[ready,setReady]=useState(false),[dirty,setDirty]=useState(false),[error,setError]=useState('');
+  const [customers,setCustomers]=useState([]),[loading,setLoading]=useState(false),[exporting,setExporting]=useState(false),[dirty,setDirty]=useState(false),[error,setError]=useState('');
   const [report,setReport]=useState(null);
   const sequence=useRef({value:0});
   const userId=Authenticate().getUserId();
   const storageKey='prevail-sales-history-filters:'+mode+':'+userId;
   const load=async filters=>{
     const request=++sequence.current.value;
-    setLoading(true);setReady(false);setError('');setDirty(false);setReport(null);
+    setLoading(true);setError('');setDirty(false);setReport(null);
     try {
       const res=await api.post('/reports/sales-history-customer/search.php',{...filters,mode},{ignoreLoading:true});
       if(request!==sequence.current.value)return;
@@ -46,12 +46,32 @@ export default function SalesHistoryCustomerReport({ mode = 'customer' }){
     // Filters are restored once for this signed-in user; searches are explicit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[form,storageKey,mode]);
+  const readFilters=async()=>{
+    const v=await form.validateFields();
+    return {date_from:v.dates[0].format('YYYY-MM-DD'),date_to:v.dates[1].format('YYYY-MM-DD'),
+      customer_from:(v.customer_from||'').trim(),customer_to:(v.customer_to||'').trim(),item_from:(v.item_from||'').trim(),item_to:(v.item_to||'').trim()};
+  };
   const search=async()=>{
+    try{ await load(await readFilters()); }
+    catch(e){if(!e.errorFields)message.error('กรุณาตรวจสอบตัวกรองรายงาน');}
+  };
+  /* Excel สร้างที่เซิร์ฟเวอร์จากตัวกรองในฟอร์มตอนนี้ ไม่ต้องรอจัดหน้ารายงานบนจอ */
+  const downloadExcel=async()=>{
+    let filters;
+    try{ filters=await readFilters(); }catch(e){ if(!e.errorFields)message.error('กรุณาตรวจสอบตัวกรองรายงาน'); return; }
+    setExporting(true);
     try{
-      const v=await form.validateFields();
-      await load({date_from:v.dates[0].format('YYYY-MM-DD'),date_to:v.dates[1].format('YYYY-MM-DD'),
-        customer_from:(v.customer_from||'').trim(),customer_to:(v.customer_to||'').trim(),item_from:(v.item_from||'').trim(),item_to:(v.item_to||'').trim()});
-    }catch(e){if(!e.errorFields)message.error('กรุณาตรวจสอบตัวกรองรายงาน');}
+      const res=await api.post('/reports/sales-history-customer/export.php',{...filters,mode},{ignoreLoading:true,responseType:'blob'});
+      const url=URL.createObjectURL(res.data);
+      const a=document.createElement('a');
+      a.href=url; a.download=(mode==='product'?'รายงานขายแยกตามสินค้า_':'ประวัติการขายแยกตามลูกค้า_')+filters.date_from+'_'+filters.date_to+'.xlsx';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch(e){
+      let text='';
+      try{ text=JSON.parse(await e?.response?.data?.text?.())?.message; }catch{}
+      message.error(text||'ดาวน์โหลด Excel ไม่สำเร็จ');
+    }finally{ setExporting(false); }
   };
   const customerField=name=><Form.Item name={name} label={name==='customer_from'?'รหัสลูกค้าจาก':'ถึงรหัสลูกค้า'}>
     <Input list={'history-customers-'+name} placeholder="ทั้งหมด" maxLength={40} />
@@ -76,7 +96,7 @@ export default function SalesHistoryCustomerReport({ mode = 'customer' }){
         <div className="history-actions">
           {report&&<span className="history-record-count">{report.data.length.toLocaleString()} รายการ</span>}
           <Button type="primary" htmlType="submit" icon={<SearchOutlined />} loading={loading}>แสดงรายงาน</Button>
-          <Button icon={<PrinterOutlined />} disabled={!ready||loading||dirty||!!error} onClick={()=>window.print()}>พิมพ์ / บันทึก PDF</Button>
+          <Button icon={<FileExcelOutlined />} loading={exporting} onClick={downloadExcel}>ดาวน์โหลด Excel</Button>
 
         </div>
       </Form>
@@ -85,6 +105,6 @@ export default function SalesHistoryCustomerReport({ mode = 'customer' }){
     {dirty&&report&&<Alert className="history-status" type="info" message="ตัวกรองเปลี่ยนแล้ว กรุณากดแสดงรายงานอีกครั้งก่อนพิมพ์" />}
     {error&&<Alert className="history-status" showIcon type="error" message={error} />}
     {!report&&!loading&&!error&&<Empty description="เลือกเงื่อนไขแล้วกดแสดงรายงาน" />}
-    {report&&(report.data.length?<HistoryDocument mode={mode} key={report.generatedAt} data={report.data} filters={report.filters} generatedAt={report.generatedAt} onReady={setReady} />:<Empty description="ไม่พบรายการในช่วงที่เลือก" />)}
+    {report&&(report.data.length?<HistoryDocument mode={mode} key={report.generatedAt} data={report.data} filters={report.filters} generatedAt={report.generatedAt} printDisabled={dirty||loading} />:<Empty description="ไม่พบรายการในช่วงที่เลือก" />)}
   </div>;
 }

@@ -1,19 +1,25 @@
 import React, { useEffect, useState } from "react";
-import { Alert, Button, Modal, Radio, Space, Spin, Table, Typography } from "antd";
+import { Alert, Button, Modal, Radio, Space, Spin, Table, Typography, message } from "antd";
 import { SearchOutlined } from "@ant-design/icons";
 import DocumentLink from "../../components/DocumentLink";
+import { isCashBill } from "../../utils/cashBill";
 import ModalCustomers from "../../components/modal/customers/ModalCustomers";
 import DeliveryNoteService from "../../service/DeliveryNote.service";
 import { deliveryAmounts } from "../../utils/deliveryAmounts";
 import dayjs from "dayjs";
 
 const service = DeliveryNoteService();
+const unavailable = "ระบบเปลี่ยนลูกค้ายังไม่พร้อม กรุณาให้ผู้ดูแลอัปเดตไฟล์ระบบใบส่งสินค้า";
 const money = (value) => Number(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 
 export function BillingSteps({ plan }) {
   return <Alert type="warning" showIcon message="ยังเปลี่ยนลูกค้าไม่ได้" description={
     <>
-      {plan.bills.map((bill) => (
+      {plan.bills.map((bill) => isCashBill(bill.blcode) ? (
+        <div key={bill.blcode}>
+          ยกเลิกบิลเงินสด <DocumentLink type="recode" code={bill.blcode} /> ก่อน หากรับเงินจริงแล้วให้ฝ่ายบัญชีตรวจสอบก่อนดำเนินการ
+        </div>
+      ) : (
         <div key={bill.blcode}>
           <strong>ใบวางบิล <DocumentLink type="blcode" code={bill.blcode} /></strong>
           <ol style={{ listStyle: "decimal", paddingInlineStart: 20 }}>
@@ -73,13 +79,16 @@ export default function CustomerChange({ master, onClose, onSaved }) {
     service.changeCustomer({ action: "preview", code, customer, mode })
       .then(({ data }) => {
         if (!active) return;
-        if (data.old && data.old !== master.cuscode) {
+        if (!data?.blocked && !Array.isArray(data?.orders)) {
+          setPlan(null);
+          setError(unavailable);
+        } else if (data.old && data.old !== master.cuscode) {
           setPlan(null);
           setError("ลูกค้าในเอกสารเปลี่ยนไปแล้ว กรุณาโหลดใบส่งสินค้าใหม่");
         } else setPlan(data);
       })
       .catch((err) => {
-        if (active) setError(err.response?.data?.message || "ตรวจสอบเอกสารไม่สำเร็จ กรุณาลองใหม่");
+        if (active) setError(err.response?.data?.message || (err.response?.status === 404 ? unavailable : "ตรวจสอบเอกสารไม่สำเร็จ กรุณาลองใหม่"));
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -94,7 +103,11 @@ export default function CustomerChange({ master, onClose, onSaved }) {
     try {
       const { data } = await service.changeCustomer({ action: "save", code, customer, mode, revision: plan.revision });
       if (data.blocked) setPlan(data);
-      else if (data.saved) onSaved(data);
+      else if (data.saved) {
+        message.success("เปลี่ยนลูกค้าในใบขายและใบส่งสินค้าแล้ว");
+        if (data.printed > 0) message.warning("กรุณาพิมพ์ใบส่งสินค้าใหม่ และเปลี่ยนใบปะหน้าถุงที่พิมพ์ไว้แล้ว", 8);
+        onSaved(data);
+      }
       else setError("ไม่พบผลการบันทึก กรุณาโหลดเอกสารใหม่");
     } catch (err) {
       setError(err.response?.data?.message || "บันทึกไม่สำเร็จ กรุณาโหลดเอกสารใหม่");

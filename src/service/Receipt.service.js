@@ -5,6 +5,7 @@ const API_URL = {
   API_SEARCH: `/receipt/search.php`, 
 
   API_GETCODE: `/receipt/get-recode.php`, 
+  API_CASH_NOTES: `/receipt/cash-notes.php`,
 };
   
 const ReceiptService = () => { 
@@ -20,6 +21,8 @@ const ReceiptService = () => {
   const cancel = (code, config = {}) => api.delete(`${API_URL.API_MANAGE}?code=${encodeURIComponent(code)}`, config);
   const get = (code, config = {}) => api.get(`${API_URL.API_MANAGE}?code=${encodeURIComponent(code)}`, config);
 
+  const cashNotes = (cuscode, config = {}) => api.get(`${API_URL.API_CASH_NOTES}?cuscode=${encodeURIComponent(cuscode)}`, { ignoreLoading: true, ...config });
+
   const code = (config = {}) => api.get(`${API_URL.API_GETCODE}`, config);
   const getprint = (code, config = {}) => api.get(`${API_URL.API_PRINT}?code=${encodeURIComponent(code)}`, config);
   
@@ -31,6 +34,7 @@ const ReceiptService = () => {
     update,
     cancel,
     get, 
+    cashNotes,
 
     code,
     getprint,

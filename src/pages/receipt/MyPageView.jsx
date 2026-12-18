@@ -14,7 +14,7 @@ import {
   Collapse,
   Empty,
   Drawer,
-  Flex,Typography, Button, message } from "antd";
+  Flex,Tag,Typography, Button, message } from "antd";
 import {
   ArrowLeftOutlined,
   PrinterOutlined,
@@ -28,7 +28,7 @@ import PaymentService from "../../service/Payment.service";
 
 import { TagReceiptStatus } from "../../components/badge-and-tag/";
 import { formatMoney } from "../../utils/util";
-import { reViewColumns, rePaymentViewColumns } from "./model";
+import { cashViewColumns, reViewColumns, rePaymentViewColumns } from "./model";
 
 import PaymentDrawer from "../../components/drawer/payment/PaymentDrawer.jsx";
 import AuditInfo from "../../components/AuditInfo";
@@ -92,7 +92,7 @@ export default function ReceiptView() {
       },
       {
         label: "สถานะ",
-        children: <TagReceiptStatus result={h?.doc_status} />,
+        children: <>{h?.is_cash && <Tag color="green">บิลเงินสด</Tag>}<TagReceiptStatus result={h?.doc_status} /></>,
       },
       { label: "รหัสลูกค้า", children: h?.cuscode || "" },
       {
@@ -178,9 +178,9 @@ export default function ReceiptView() {
       <Table
         style={{ backgroundColor: "#fafafa" }}
         dataSource={data}
-        columns={reViewColumns}
+        columns={master?.is_cash ? cashViewColumns : reViewColumns}
         pagination={false}
-        rowKey={(r) => r?.stcode ?? r?.id ?? r?.key ?? r?.seq}
+        rowKey={(r) => r?.dncode ?? r?.blcode ?? r?.stcode ?? r?.id ?? r?.key ?? r?.seq}
         scroll={{ x: "max-content" }}
         size="small"
         summary={(pageData) => {
@@ -270,7 +270,7 @@ export default function ReceiptView() {
       <Table
         style={{ backgroundColor: "#fafafa" }}
         dataSource={data}
-        columns={rePaymentViewColumns({ handleDelete: handleDeletePayment })}
+        columns={rePaymentViewColumns({ handleDelete: handleDeletePayment, readOnly: !!master?.is_cash })}
         pagination={false}
         rowKey={(r) => r?.code ?? r?.id ?? r?.key}
         scroll={{ x: "max-content" }}

@@ -114,3 +114,27 @@ export function paginateHistory(rows, heights, capacity, repeatHeight) {
   if(page.length)pages.push(page);
   return pages;
 }
+
+/* บรรทัดที่ข้อความเหมือนกัน (ความยาวตัวเลขเท่ากัน, หมายเหตุเดียวกัน) สูงเท่ากันเสมอ
+   จึงวัดความสูงแค่บรรทัดตัวแทนของแต่ละแบบ ไม่ต้องวาดทุกบรรทัดของรายงานใหญ่
+   นับความยาวตัวเลขเอง ไม่เรียก toLocaleString (ช้ามากเมื่อเป็นแสนบรรทัด) */
+const shownLength = (value, decimals) => {
+  const n = numeric(value), scale = 10 ** decimals;
+  const digits = String(Math.floor(Math.round(Math.abs(n) * scale) / scale)).length;
+  return (n < 0 ? 1 : 0) + digits + Math.floor((digits - 1) / 3) + (decimals ? decimals + 1 : 0);
+};
+const quantityLength = value => shownLength(value, 3);
+const moneyLength = value => shownLength(value, 2);
+export function rowShapeKey(row, mode = 'customer') {
+  if (['customer','product','note','end'].includes(row.type)) return (row.continued ? 'c|' : '') + row.type + '|' + row.text;
+  if (row.type === 'detail') {
+    const r = row.row;
+    const remark = r.remark ? String(r.remark).slice(0, 151) : '';
+    return ['d', quantityLength(r.qty), r.unit || '-', moneyLength(r.price), String(Number(r.vat) || 0).length,
+      r.line_discount > 0 ? moneyLength(r.line_discount) : 0, moneyLength(r.line_net_total),
+      String(r.dncode || '').length, String(r.socode || '').length, mode === 'product' ? String(r.cuscode || '').length : 0, remark].join('|');
+  }
+  const t = row.totals;
+  return ['t', row.type, row.label, t.discount > 0 ? moneyLength(t.discount) : 0, moneyLength(t.net),
+    t.units.map(u => quantityLength(u.qty) + ' ' + u.unit).join(',')].join('|');
+}

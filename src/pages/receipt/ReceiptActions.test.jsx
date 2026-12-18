@@ -47,6 +47,11 @@ test("both save buttons require a file and submit the file with the selected bil
   expect(JSON.parse(body.get("payload")).detail[0].blcode).toBe("BL1");
 }, 60000);
 
+test("a paid cash bill can still be cancelled", () => {
+  render(<CancelReceipt receipt={{ recode: "RE1", can_cancel: true, is_cash: true, has_payment: true, doc_status: "ชำระเงินครบแล้ว" }} />);
+  expect(screen.getByRole("button").disabled).toBe(false);
+});
+
 const receipt = { recode: "RE1", can_cancel: true, doc_status: "รอชำระเงิน" };
 test("confirmation cancels only the selected receipt", async () => {
   const done = jest.fn();
@@ -67,3 +72,32 @@ test("blocks paid receipts and preserves cancellation history", () => {
   expect(screen.queryByRole("button")).toBeNull();
   expect(screen.getByText(/ผู้ยกเลิก Tester/)).toBeTruthy();
 });
+
+// Keep last: its result dialog stays open in the document body.
+test("cash bill tab picks delivery notes, needs no file and is sent as cash", async () => {
+  requestService.get.mockImplementation(async (url) => ({ data: { data: url.includes("cash-notes")
+    ? [{ dncode: "DN1", dndate: "2026-12-18", total_price: 250, discount: 10, legacy: 0 }] : "RE123" } }));
+  requestService.post.mockClear();
+  requestService.post.mockResolvedValue({ data: { data: { document_code: "RE124" } } });
+  const state = { config: { action: "create" } };
+  render(<MemoryRouter initialEntries={[{ pathname: "/receipt/manage/create", state }]}><ReceiptManage /></MemoryRouter>);
+  await screen.findByText(/RE123/);
+  fireEvent.click(screen.getByText("ออกบิลเงินสด"));
+  fireEvent.click(screen.getByLabelText("เลือกลูกค้า", { selector: "button" }));
+  fireEvent.click(screen.getByText("Test customer"));
+  fireEvent.click(screen.getByText("เลือกใบส่งของ"));
+  await screen.findByText("DN1");
+  expect(requestService.get).toHaveBeenCalledWith("/receipt/cash-notes.php?cuscode=C1", expect.anything());
+  const boxes = screen.getAllByLabelText("", { selector: "[type=checkbox]" });
+  fireEvent.click(boxes[boxes.length - 1]);
+  fireEvent.click(screen.getByText("ยืนยันเลือกเอกสาร"));
+  await waitFor(() => expect(screen.getAllByText("240.00").length).toBeGreaterThan(0));
+  fireEvent.click(screen.getAllByLabelText("บันทึก")[0]);
+  await waitFor(() => expect(requestService.post).toHaveBeenCalledTimes(1));
+  const body = requestService.post.mock.calls[0][1];
+  const payload = JSON.parse(body.get("payload"));
+  expect(body.get("file_count")).toBe("0");
+  expect(payload.header).toMatchObject({ receipt_type: "cash", cuscode: "C1", grand_total_price: 240 });
+  expect(payload.detail.map((row) => row.dncode)).toEqual(["DN1"]);
+  expect(await screen.findByText("พิมพ์บิลเงินสด")).toBeTruthy();
+}, 60000);

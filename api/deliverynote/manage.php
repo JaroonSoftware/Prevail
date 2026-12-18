@@ -207,7 +207,7 @@ try {
         $lockDn->execute(array('d' => $header->dncode));
         $lockedDn = $lockDn->fetch(PDO::FETCH_ASSOC);
         if (!$lockedDn) throw new Exception('ไม่พบใบส่งสินค้า');
-        if ($lockedDn['cuscode'] !== $header->cuscode) throw new Exception('ลูกค้าไม่ตรงกับใบส่งสินค้า กรุณาโหลดใหม่ หรือใช้ปุ่มเปลี่ยนลูกค้าในหน้าดูใบส่งสินค้า');
+        if ($lockedDn['cuscode'] !== $header->cuscode) throw new Exception('ลูกค้าไม่ตรงกับใบส่งสินค้า กรุณาโหลดใหม่ หรือใช้ปุ่มเปลี่ยนลูกค้าข้างรหัสลูกค้า');
         $blockedStatuses = array('ชำระเงินไม่ครบ','ชำระเงินครบแล้ว','ชำระเงินยังไม่ครบ','ชำระครบแล้ว','ยกเลิก');
         if (in_array($lockedDn['doc_status'], $blockedStatuses, true)) throw new Exception('สถานะเอกสารไม่อนุญาตให้แก้ไข');
         $linkedReceipts = array();
@@ -472,7 +472,9 @@ try {
     } else  if ($_SERVER["REQUEST_METHOD"] == "GET") {
         $code = $_GET["code"];
         $discountFields = so_discount_ready($conn) ? 'a.discount_pct, a.discount,' : '';
-        $sql = "SELECT *, $discountFields a.cuscode, a.remark,co.county_name,a.doc_status, a.issue_status,a.created_date, a.updated_date,
+        $sql = "SELECT *, $discountFields a.cuscode, c.cusname,
+        TRIM(CONCAT_WS(' ',c.idno,c.road,c.subdistrict,c.district,c.province,c.zipcode)) AS address,
+        a.remark,co.county_name,a.doc_status, a.issue_status,a.created_date, a.updated_date,
         concat(IFNULL(u.firstname, ''), ' ', IFNULL(u.lastname, '')) as created_by,concat(IFNULL(u2.firstname, ''), ' ', IFNULL(u2.lastname, '')) as updated_by ";
         $sql .= " FROM `dnmaster` as a ";
         $sql .= " left outer join `customer` as c on (a.cuscode)=(c.cuscode)";

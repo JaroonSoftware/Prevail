@@ -1,0 +1,57 @@
+/* ใบเสร็จรับเงินตามฟอร์มบิลเงินสด ใช้โครง .dnf ร่วมกับใบส่งสินค้า (delivery-form.css) */
+.repv-pages .dnf {
+  min-height: 11in;
+  /* กระดาษต่อเนื่อง 9x11 นิ้ว: หัวพิมพ์กว้าง 8 นิ้ว เว้นรูหนามเตยเท่าใบส่งสินค้า */
+  padding: 0.2in 0.6in 0.2in 0.7in;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.repv-pages .dnf-title {
+  top: 2.6em;
+  right: 3em;
+}
+.repv-pages .dnf-info {
+  margin: 1.2em 0 1.4em;
+}
+.repv-pages .dnf-doc {
+  grid-template-columns: 7em 1fr;
+}
+.repv-pages .dnf-table td {
+  overflow-wrap: anywhere;
+}
+.repv-pages .dnf-sign {
+  display: flex;
+  justify-content: space-between;
+  padding: 1.6em 0.4em;
+  white-space: nowrap;
+}
+.repv-pages .dnf-total {
+  grid-template-columns: 1fr 8em 9em;
+  padding-right: 0.4em;
+}
+.repv-pages .dnf-cheque {
+  padding: 0.6em 1em 0;
+}
+.repv-pages .dnf-printed {
+  display: flex;
+  justify-content: space-between;
+}
+.repv-pages + .repv-pages {
+  margin-top: 8mm;
+}
+
+@media print {
+  .repv-pages {
+    height: 10.98in;
+    padding: 0;
+    letter-spacing: 0;
+    overflow: hidden;
+  }
+  .repv-pages .dnf {
+    min-height: 0;
+  }
+  .repv-pages + .repv-pages {
+    margin-top: 0;
+    break-before: page;
+  }
+}

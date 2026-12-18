@@ -7,7 +7,7 @@ import { SearchOutlined } from "@ant-design/icons";
 
 import { dnSummaryColumns } from "./model";
 
-export default function DnSummaryModal({ show, close, values, selected, dnData, loading, dimmed = false }) {
+export default function DnSummaryModal({ show, close, values, selected, dnData, loading, dimmed = false, title = "เลือกเอกสารที่จะวางบิล (ใบส่งของ / ใบขายข้อมูลเก่า)" }) {
     const [form] = Form.useForm();
     const tableWrapRef = useRef(null);
     const focusFrameRef = useRef(null);
@@ -155,7 +155,7 @@ export default function DnSummaryModal({ show, close, values, selected, dnData, 
     return (
         <Modal
             open={show}
-            title="เลือกเอกสารที่จะวางบิล (ใบส่งของ / ใบขายข้อมูลเก่า)"
+            title={title}
             onCancel={() => close(false) }
             afterOpenChange={(open) => {
                 if (open) {

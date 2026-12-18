@@ -1,5 +1,6 @@
 import { forwardRef } from "react";
 import { QRCodeSVG } from "qrcode.react";
+import dayjs from "dayjs";
 import { formatDocumentNumber } from "../../../utils/util";
 
 /** ขนาดสติกเกอร์ "1 ดวง" (มม.) — แหล่งความจริงที่เดียว
@@ -153,25 +154,37 @@ export const PK_LABEL_STYLE = `
     -webkit-box-orient: vertical;
     word-break: break-word;
   }
-  .pk-bag {
+  /* แถวกลาง: ซ้าย = ถุงที่ / ขวา = สายเดินรถ */
+  .pk-mid {
     margin-top: 1mm;
+    display: flex;
+    align-items: center;
+    gap: 2mm;
+  }
+  .pk-bag {
+    flex: 0 0 auto;
     font-size: 18pt;
     font-weight: 800;
     line-height: 1.3;
+    white-space: nowrap;
   }
-  /* ชื่อเที่ยวยาว (เช่น 13.ในเมือง-อ่าวขาม) ให้ขึ้นบรรทัดใหม่ได้ ไม่ล้นไปทับ QR */
-  .pk-trip {
-    display: inline-block;
-    margin-left: 4mm;
-    font-size: 16pt;
-    overflow-wrap: anywhere;
+  .pk-route {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: center;
+    font-weight: 800;
+    white-space: nowrap;
   }
+  .pk-route .no { font-size: 25pt; line-height: 1.05; }
+  /* ต้องอยู่บรรทัดเดียว ถ้าขึ้น 2 บรรทัดจะดันน้ำหนักตกไปทับแถบล่าง (ชื่อยาวย่อฟอนต์ด้วย tripFontSize) */
+  .pk-route .nm { font-size: 14pt; line-height: 1.15; }
 
   /* ---- ตัวอักษรขนาดเล็กบนหัวพิมพ์ความร้อน ----
      ต่อให้หนา 800 แล้ว เส้นก็ยังบางจนพิมพ์ออกมาขาดเป็นช่วง
      เติมเส้นขอบสีเดียวกับตัวอักษรเพื่อถมให้อ้วนขึ้นอีกนิด
      paint-order ให้วาดเส้นขอบก่อนแล้วค่อยถมข้างใน หัวและสระไทยจะไม่ตัน */
   .pk-bag,
+  .pk-route,
   .pk-brand,
   .pk-foot {
     -webkit-text-stroke: 0.5px currentColor;
@@ -238,12 +251,13 @@ export const PK_LABEL_STYLE = `
     border-top: 2pt solid #000;
     display: flex;
     align-items: baseline;
-    justify-content: flex-end;
-    gap: 4mm;
-    font-size: 17pt;
+    justify-content: space-between;
+    gap: 2mm;
+    font-size: 14.5pt;
     font-weight: 800;
+    white-space: nowrap;
   }
-  .pk-foot .vl { font-weight: 800; }
+  .pk-foot .so { margin-left: auto; }
 
   /* ---- ความต่างระหว่างจอกับกระดาษ มีได้แค่ตรงนี้ (ไม่กระทบ layout ในดวง) ---- */
   @media screen {
@@ -260,6 +274,19 @@ export const PK_LABEL_STYLE = `
 const fmtWeight = (v) => {
   const n = Number(v);
   return Number.isFinite(n) ? formatDocumentNumber(n) : String(v ?? "");
+};
+
+/** วันที่ส่งบนสติ๊กเกอร์ DD/MM/YYYY — ไม่มีวันที่ให้เว้นว่าง */
+const fmtDate = (v) => {
+  const d = v ? dayjs(v) : null;
+  return d?.isValid() ? d.format("DD/MM/YYYY") : "";
+};
+
+/** ชื่อสายไม่เกิน 15 ตัวอักษรพอดีที่ 14pt ยาวกว่านั้นย่อลงตามสัดส่วน ไม่ให้ล้นไปทับ QR */
+const TRIP_CHARS = 15;
+const tripFontSize = (name) => {
+  const len = String(name).length;
+  return len > TRIP_CHARS ? { fontSize: `${((14 * TRIP_CHARS) / len).toFixed(1)}pt` } : undefined;
 };
 
 const FormPKBarcode = forwardRef(
@@ -304,10 +331,15 @@ const FormPKBarcode = forwardRef(
                     <div className="pk-cus-sm">{data?.cuscode}</div>
 
                     <div className="pk-name">{data?.stname}</div>
-                    <div className="pk-bag">
-                      ถุงที่ {bagNo}/{bagTotal}
-                      {/* เที่ยวรถของลูกค้า เช่น "5.ป่าตอง-กมลา" (ตั้งที่เมนู จัดส่ง > เที่ยวรถ) */}
-                      {data?.trip ? <span className="pk-trip">{data.trip}</span> : null}
+                    <div className="pk-mid">
+                      <div className="pk-bag">ถุงที่ {bagNo}/{bagTotal}</div>
+                      {/* สายเดินรถของลูกค้า (ตั้งที่เมนู จัดส่ง > เที่ยวรถ) ยังไม่ผูกสาย = ไม่แสดง */}
+                      {data?.trip_no ? (
+                        <div className="pk-route">
+                          <div className="no">สาย {data.trip_no}</div>
+                          <div className="nm" style={tripFontSize(data.trip_name)}>{data.trip_name}</div>
+                        </div>
+                      ) : null}
                     </div>
 
                     <div className="pk-weight">
@@ -335,8 +367,8 @@ const FormPKBarcode = forwardRef(
                 </div>
 
                 <div className="pk-foot">
-                  <span className="lb">เลขที่เอกสาร</span>
-                  <span className="vl">{data?.socode}</span>
+                  {fmtDate(data?.deldate) ? <span>วันที่ส่ง {fmtDate(data.deldate)}</span> : null}
+                  <span className="so">เลขที่ {data?.socode}</span>
                 </div>
               </div>
             </div>

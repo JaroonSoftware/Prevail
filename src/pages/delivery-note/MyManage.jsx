@@ -1,7 +1,9 @@
 import DeliverySummary from "./DeliverySummary";
+import CustomerChange from "./CustomerChange";
 import { deliveryAmounts, remainingQuantity } from "../../utils/deliveryAmounts";
 import DocumentNumberPreview from "../../components/DocumentNumberPreview";
 import DocumentLink from "../../components/DocumentLink";
+import { isCashBill } from "../../utils/cashBill";
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useEffect, useState } from "react";
 import { confirmLineValues, lineInputProps } from "../../utils/lineValueWarning";
@@ -22,7 +24,7 @@ import OptionService from "../../service/Options.service";
 import CustomerService from "../../service/Customer.Service";
 import DeliveryNoteService from "../../service/DeliveryNote.service";
 import BillingNoteService from "../../service/BillingNote.Service";
-import { SearchOutlined, SaveFilled, PlusOutlined } from "@ant-design/icons";
+import { SearchOutlined, SaveFilled, PlusOutlined, UserSwitchOutlined } from "@ant-design/icons";
 import { InputNumber, Radio, Tag } from "antd";
 import SOService from "../../service/SO.service";
 import ModalCustomers from "../../components/modal/customers/ModalCustomers";
@@ -52,6 +54,13 @@ const soservice = SOService();
 
 const dateFormat = "DD/MM/YYYY";
 
+// The customer transfer saves separately and reloads all prices. Never discard an edit in progress.
+const deliverySnapshot = (header, rows) => JSON.stringify([
+  header.dncode, dayjs(header.dndate).format("YYYY-MM-DD"), header.remark ?? "",
+  Number(header.discount_pct ?? 0),
+  rows.map((row) => [row.code, row.socode, row.stcode, row.unit, Number(row.qty), Number(row.price)]),
+]);
+
 function DeliveryNoteManage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -64,6 +73,8 @@ function DeliveryNoteManage() {
 
   /** Modal handle */
   const [openCustomers, setOpenCustomers] = useState(false);
+  const [changingCustomer, setChangingCustomer] = useState(false);
+  const savedSnapshot = React.useRef(null);
   const [openProduct, setOpenProduct] = useState(false);
   // const [openQuotation, setOpenQuotation] = useState(false);
 
@@ -131,30 +142,41 @@ function DeliveryNoteManage() {
     height: "calc(100% - (25.4px + 1rem))",
   };
 
+  const loadDelivery = async () => {
+    setBillingChecking(true);
+    try {
+      const { data: { header, detail } } = await dnservice.get(config.code);
+      if (!header?.dncode) throw new Error("ไม่พบใบส่งสินค้า");
+      savedSnapshot.current = deliverySnapshot(header, detail);
+      setFormDetail(header);
+      setListDetail(detail);
+      setDNCode(header.dncode);
+      form.setFieldsValue({
+        ...header,
+        address: header.address || header.cusaddress || "",
+        discount_pct: Number(header.discount_pct || 0),
+        dndate: dayjs(header.dndate),
+      });
+      await checkBillingStatus(header.dncode);
+    } catch (error) {
+      message.error(error?.response?.data?.message || "โหลดใบส่งสินค้าไม่สำเร็จ กรุณาเปิดเอกสารใหม่");
+      navigate("/delivery-note", { replace: true });
+    }
+  };
+
+  const openCustomerChange = () => {
+    const current = deliverySnapshot({ ...form.getFieldsValue(true), dncode: dnCode }, listDetail);
+    if (current !== savedSnapshot.current) {
+      message.warning("มีข้อมูลที่ยังไม่ได้บันทึก กรุณาบันทึกหรือเปิดใบส่งสินค้าใหม่ก่อนเปลี่ยนลูกค้า");
+      return;
+    }
+    setChangingCustomer(true);
+  };
+
   useEffect(() => {
     const initial = async () => {
       if (config?.action !== "create") {
-        const res = await dnservice
-          .get(config?.code)
-          .catch((error) => message.error("get Delivery Note data fail."));
-          const { header, detail } = res.data;          
-        const { dncode, dndate } = header;
-        
-        setFormDetail(header);
-        setListDetail(detail);
-        setDNCode(dncode);
-        form.setFieldsValue({
-          ...header,
-          discount_pct: Number(header.discount_pct || 0),
-          dndate: dayjs(dndate),
-        });
-
-        // ตรวจสอบสถานะการออกใบวางบิล
-        await checkBillingStatus(dncode);
-
-        // console.log(dncode)
-        // setTimeout( () => {  handleCalculatePrice(head?.valid_grand_total_price_until, head?.dated_grand_total_price_until) }, 200);
-        // handleChoosedCustomers(head);
+        await loadDelivery();
       } else {
         // เลขที่ใบส่งของใช้เลขเดียวกับใบขายสินค้า จะถูกกำหนดตอนเลือกใบขายสินค้า
         const ininteial_value = {
@@ -379,7 +401,7 @@ function DeliveryNoteManage() {
 
   const cancelReason = billingChecking ? "กำลังตรวจสอบใบส่งสินค้า"
     : formDetail.doc_status === "ยกเลิก" ? "ใบส่งสินค้านี้ยกเลิกแล้ว"
-    : billingInfo?.hasBilling ? `ยกเลิกไม่ได้เพราะอยู่ในใบวางบิล ${billingInfo.blcode}`
+    : billingInfo?.hasBilling ? `ยกเลิกไม่ได้เพราะอยู่ใน${isCashBill(billingInfo.blcode) ? "บิลเงินสด" : "ใบวางบิล"} ${billingInfo.blcode}`
     : receiptLocked ? "เอกสารถูกล็อกหรือยังตรวจสอบการชำระเงินไม่ได้"
     : formDetail.can_cancel !== true ? "ยังไม่มีสิทธิ์ ลบ/ยกเลิก ในเมนูใบส่งของ"
     : "";
@@ -459,7 +481,7 @@ function DeliveryNoteManage() {
     <>
       <Space size="small" direction="vertical" className="flex gap-2">
         <Row gutter={[8, 8]} className="m-0">
-          <Col xs={24} sm={24} md={6} lg={6}>
+          <Col xs={24} md={10} lg={8} xxl={6}>
             <Form.Item
               name="cuscode"
               htmlFor="cuscode-1"
@@ -475,8 +497,13 @@ function DeliveryNoteManage() {
                   value={formDetail.cuscode}
                   className="!bg-white"
                 />
-                {config?.action !== "create" ? (
-                  ""
+                {config?.action === "edit" ? (
+                  <Button
+                    type="primary"
+                    icon={<UserSwitchOutlined />}
+                    disabled={!dnCode || billingChecking}
+                    onClick={openCustomerChange}
+                  >เปลี่ยนลูกค้า</Button>
                 ) : (
                   <Button
                     type="primary"
@@ -488,7 +515,7 @@ function DeliveryNoteManage() {
               </Space.Compact>
             </Form.Item>
           </Col>
-          <Col xs={24} sm={24} md={18} lg={18}>
+          <Col xs={24} md={14} lg={16} xxl={18}>
             <Form.Item name="cusname" label="ชื่อลูกค้า" className="!mb-1">
               <Input placeholder="ชื่อลูกค้า" readOnly />
             </Form.Item>
@@ -711,13 +738,13 @@ function DeliveryNoteManage() {
                     <Card>
                       <Space direction="vertical" size="middle" style={{ width: "100%" }}>
                         <Typography.Title level={4}>
-                          ใบวางบิล: <DocumentLink type="blcode" code={billingInfo.blcode} />
+                          {isCashBill(billingInfo.blcode) ? "บิลเงินสด" : "ใบวางบิล"}: <DocumentLink type="blcode" code={billingInfo.blcode} />
                         </Typography.Title>
                         <Button
                           type="primary"
-                          onClick={() => navigate(`/billing/manage/edit`, { state: { config: { code: billingInfo.blcode, action: 'edit' } } })}
+                          onClick={() => navigate(isCashBill(billingInfo.blcode) ? "/receipt/view" : "/billing/manage/edit", { state: { config: { code: billingInfo.blcode, action: isCashBill(billingInfo.blcode) ? "view" : "edit" } } })}
                         >
-                          ไปยังใบวางบิล
+                          {isCashBill(billingInfo.blcode) ? "ไปยังบิลเงินสด" : "ไปยังใบวางบิล"}
                         </Button>
                       </Space>
                     </Card>
@@ -732,6 +759,13 @@ function DeliveryNoteManage() {
         </Space>
       </div>
 
+      {changingCustomer && (
+        <CustomerChange master={formDetail} onClose={() => setChangingCustomer(false)}
+          onSaved={() => {
+            setChangingCustomer(false);
+            loadDelivery();
+          }} />
+      )}
       {openCustomers && (
         <ModalCustomers
           show={openCustomers}

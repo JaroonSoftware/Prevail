@@ -1,5 +1,5 @@
 import DocumentLink from "../../components/DocumentLink";
-import { Button, Space,Flex,Typography, Popconfirm } from "antd";
+import { Button, Space,Flex,Tag,Typography, Popconfirm } from "antd";
 import { Tooltip,Badge } from "antd";
 // import { EditOutlined, QuestionCircleOutlined, DeleteOutlined } from "@ant-design/icons"; 
 import { EditableRow, EditableCell } from "../../components/table/TableEditAble";
@@ -55,6 +55,14 @@ export const accessColumn = ({handleEdit, handleView, handlePrint}) => [
       showTitle: false,
     },
     render: (v) => <Tooltip placement="topLeft" title={v}>{v}</Tooltip>, 
+  },
+  {
+    title: "ประเภท",
+    dataIndex: "is_cash",
+    key: "is_cash",
+    width: 120,
+    sorter: (a, b) => Number(a.is_cash) - Number(b.is_cash),
+    render: (v) => Number(v) ? <Tag color="green">บิลเงินสด</Tag> : <Tag color="blue">จากใบวางบิล</Tag>,
   },
   {
     title: "สถานะ",
@@ -161,7 +169,7 @@ export const reViewColumns = [
   },
 ];
 
-export const rePaymentViewColumns = ({ handleDelete } = {}) => [
+export const rePaymentViewColumns = ({ handleDelete, readOnly = false } = {}) => [
   {
     title: "ลำดับ",
     key: "__no",
@@ -178,8 +186,8 @@ export const rePaymentViewColumns = ({ handleDelete } = {}) => [
   },
   {
     title: "วันที่ชำระเงิน",
-    dataIndex: "payment_date",
-    key: "payment_date",
+    dataIndex: "paydate",
+    key: "paydate",
     align: "left",
     width: 100,
     render: (v) => dayjs(v).format("DD/MM/YYYY"),
@@ -225,7 +233,7 @@ export const rePaymentViewColumns = ({ handleDelete } = {}) => [
     key: "remark",
     align: "left",
   },
-  {
+  ...(readOnly ? [] : [{
     title: "",
     key: "operation",
     align: "center",
@@ -242,7 +250,7 @@ export const rePaymentViewColumns = ({ handleDelete } = {}) => [
         <Button danger size="small" icon={<DeleteOutlined />} />
       </Popconfirm>
     ),
-  },
+  }]),
 ];
 
 export const productColumn = ({handleRemove}) => [
@@ -328,6 +336,31 @@ export const columnsParametersEditable = (handleEditCell,{handleRemove} ) =>{
       };
   }); 
 }
+
+/* รายการใบส่งของในบิลเงินสด แทนคอลัมน์ใบวางบิล */
+const dncodeColumn = {
+  title: "เลขที่ใบส่งของ",
+  dataIndex: "dncode",
+  key: "dncode",
+  align: "left",
+  render: (value) => <DocumentLink type="dncode" code={value} />,
+};
+const dndateColumn = {
+  title: "วันที่ใบส่งของ",
+  dataIndex: "dndate",
+  key: "dndate",
+  width: 140,
+  render: (v) => (v ? dayjs(v).format("DD/MM/YYYY") : "-"),
+};
+export const cashViewColumns = reViewColumns.flatMap((col) =>
+  col.key === "blcode" ? [{ ...dncodeColumn, width: 160 }] : [col]);
+/* ยอดมาจากใบส่งของ แก้ที่บิลเงินสดไม่ได้ */
+export const cashColumns = ({ handleRemove }) => productColumn({ handleRemove }).map((col) => {
+  if (col.key === "blcode") return dncodeColumn;
+  if (col.key === "bldate") return dndateColumn;
+  return { ...col, editable: false };
+});
+
 export const DEFALUT_CHECK_RECEIPT = {
   recode: null,
   redate: null,

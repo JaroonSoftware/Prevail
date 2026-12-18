@@ -3,7 +3,12 @@ ob_start();
 include_once(dirname(__FILE__, 2) . "/onload.php");
 include_once(dirname(__FILE__, 2) . "/common/fnc-code.php");
 
-require_once dirname(__DIR__) . "/receipt/workflow.php";
+require_once dirname(__DIR__) . "/receipt/cash.php";
+
+/* บิลเงินสดรับชำระเต็มยอดตอนออกบิลแล้ว แก้รายการรับเงินแยกไม่ได้ */
+function payment_not_cash(PDO $conn, string $recode): void {
+    if (re_is_cash($conn, $recode)) throw new Exception("$recode เป็นบิลเงินสด รับชำระเต็มยอดแล้ว หากต้องการแก้ไขให้ยกเลิกบิลเงินสดทั้งใบ");
+}
 $db = new DbConnect;
 $conn = $db->connect();
 $conn->beginTransaction();
@@ -29,6 +34,7 @@ try {
 
         $res = (object)$res;
         re_lock_active($conn, $res->recode);
+        payment_not_cash($conn, (string)$res->recode);
         $stmt->bindParam(":recode", $res->recode, PDO::PARAM_STR);
         $stmt->bindParam(":paydate", $res->paydate, PDO::PARAM_STR);
         $stmt->bindParam(":paid_amount", $res->paid_amount, PDO::PARAM_STR);
@@ -120,6 +126,7 @@ try {
         if (!$recode) throw new PDOException("Payment record not found");
 
         re_lock_active($conn, $recode);
+        payment_not_cash($conn, (string)$recode);
         $sql = "DELETE FROM receipt_payment WHERE code = :code";
         $stmt = $conn->prepare($sql);
         if (!$stmt->execute(['code' => $code])) {

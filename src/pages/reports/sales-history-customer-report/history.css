@@ -21,3 +21,11 @@
 }
 
 .history-record-count{margin-right:auto}
+
+/* แถบเลื่อนชุดหน้า / ช่วงหน้าที่จะพิมพ์ (รายงานใหญ่แสดงทีละชุด) */
+.history-pager{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px 14px;margin-bottom:10px;background:white;border:1px solid #dce9e1;border-radius:10px;position:sticky;top:0;z-index:5}
+.history-pager-group{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.history-pager-print{margin-left:auto}
+.history-pager-note{flex-basis:100%;font-size:12px;color:#64776b}
+@media screen{.history-print{display:none!important}}
+@media print{.history-pager{display:none!important}.history-report:has(.history-print) .history-screen{display:none!important}}

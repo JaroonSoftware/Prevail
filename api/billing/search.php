@@ -22,6 +22,20 @@ if ($_SERVER["REQUEST_METHOD"] == "POST"){
         $bldate = "and date_format( a.bldate, '%Y-%m-%d' ) >= '$bldate_form' and date_format( a.bldate, '%Y-%m-%d' ) <= '$bldate_to' ";
     }
 
+    /* ค่าที่ผู้ใช้กรอกส่งเป็น parameter ไม่ต่อเข้า SQL ตรงๆ */
+    $params = array();
+    $paymentFilter = "";
+    if (!empty($payment)) {
+        $paymentFilter = "and a.payment = :payment";
+        $params['payment'] = $payment;
+    }
+    $dueFilter = "";
+    if (!empty($duedate_form) && !empty($duedate_to)) {
+        $dueFilter = "and a.duedate between :duedate_form and :duedate_to";
+        $params['duedate_form'] = $duedate_form;
+        $params['duedate_to'] = $duedate_to;
+    }
+
     try {
         $sql = "
         select distinct
@@ -42,11 +56,14 @@ if ($_SERVER["REQUEST_METHOD"] == "POST"){
         $socode
         $stcode
         $stname
+        and a.blcode not like 'RE%' /* ใบวางบิลภายในของบิลเงินสด ดูที่หน้าใบเสร็จ */
+        $paymentFilter
+        $dueFilter
         order by CHAR_LENGTH(a.blcode) desc, a.blcode desc ;";
 
 
         $stmt = $conn->prepare($sql); 
-        $stmt->execute();
+        $stmt->execute($params);
         $res = $stmt->fetchAll(PDO::FETCH_ASSOC);  
 
         http_response_code(200);

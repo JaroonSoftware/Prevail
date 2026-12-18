@@ -14,11 +14,16 @@ function billing_check_delivery_customer(PDO $db, array $detail, string $custome
     }
     sort($codes, SORT_STRING);
     $owner = $db->prepare("SELECT cuscode FROM dnmaster WHERE dncode=? AND doc_status<>'ยกเลิก' FOR UPDATE");
+    // Cash bills reuse the receipt number as an internal bill; never bill those deliveries again.
+    $cash = $db->prepare("SELECT b.blcode FROM bl_detail d JOIN bl_master b ON b.blcode=d.blcode
+        WHERE d.dncode=? AND b.blcode LIKE 'RE%' AND b.active_status='Y' LIMIT 1 FOR UPDATE");
     foreach (array_unique($codes) as $code) {
         $owner->execute([$code]);
         if ($owner->fetchColumn() !== $customer) {
             throw new RuntimeException("ใบส่งสินค้า $code ถูกยกเลิกหรือลูกค้าไม่ตรงกับใบวางบิล กรุณาโหลดและเลือกรายการใหม่");
         }
+        $cash->execute([$code]);
+        if ($paid = $cash->fetchColumn()) throw new RuntimeException("ใบส่งสินค้า $code ออกบิลเงินสด $paid แล้ว วางบิลซ้ำไม่ได้");
     }
 }
 

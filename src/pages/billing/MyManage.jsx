@@ -34,7 +34,8 @@ import { ModalDeliverynoteBilling } from "../../components/modal/delivery-note-f
 import {
   DEFALUT_CHECK_INVOICE,
   prodcolumns as groupedDnColumns,
-  detailColumns
+  detailColumns,
+  paymentOptions,
 } from "./model";
 
 import dayjs from "dayjs";
@@ -484,14 +485,7 @@ function BillingnoteManage() {
             >
               <Select
                 style={{ height: 40 }}
-                options={[
-                  { value: "เงินสด", label: "เงินสด" },
-                  { value: "30 วัน", label: "30 วัน" },
-                  { value: "45 วัน", label: "45 วัน" },
-                  { value: "60 วัน", label: "60 วัน" },
-                  { value: "90 วัน", label: "90 วัน" },
-                  { value: "120 วัน", label: "120 วัน" },
-                ]}
+                options={paymentOptions}
               />
             </Form.Item>
           </Col>

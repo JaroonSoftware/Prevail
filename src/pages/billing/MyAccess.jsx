@@ -4,9 +4,9 @@ import { useNavigate } from 'react-router-dom';
 
 import { Card } from 'antd';
 import { Collapse, Form, Flex, Row, Col, Space } from 'antd';
-import { Input, Button, Table, message, DatePicker, Typography } from 'antd';
-import { SearchOutlined, ClearOutlined, FileAddOutlined } from '@ant-design/icons'; 
-import { accessColumn } from "./model";
+import { Input, Button, Table, message, DatePicker, Typography, Popover, Checkbox, Select } from 'antd';
+import { SearchOutlined, ClearOutlined, FileAddOutlined, SettingOutlined } from '@ant-design/icons'; 
+import { accessColumn, paymentOptions } from "./model";
 
 import dayjs from 'dayjs';
 import BillingNoteService from '../../service/BillingNote.Service';
@@ -19,6 +19,10 @@ import {
 
 const blservice = BillingNoteService(); 
 const mngConfig = {title:"", textOk:null, textCancel:null, action:"create", code:null};
+
+const COLUMN_STORAGE_KEY = 'prevail-billing-hidden-columns';
+/* ซ่อนไม่ได้: ต้องมีเลขที่เอกสารและปุ่มจัดการเสมอ */
+const FIXED_COLS = ['blcode', 'operation'];
 
 const RangePicker = DatePicker.RangePicker;
 const MyAccess = () => {
@@ -36,6 +40,19 @@ const MyAccess = () => {
 
 
     const [accessData, setAccessData] = useState([]);
+    /* แสดง/ซ่อนคอลัมน์ (จำไว้ในเบราว์เซอร์) */
+    const [hiddenColumns, setHiddenColumns] = useState(() => {
+        try {
+            const saved = JSON.parse(localStorage.getItem(COLUMN_STORAGE_KEY) || '[]');
+            return Array.isArray(saved) ? saved.filter((key) => typeof key === 'string') : [];
+        } catch {
+            return [];
+        }
+    });
+    const updateHiddenColumns = (keys) => {
+        setHiddenColumns(keys);
+        try { localStorage.setItem(COLUMN_STORAGE_KEY, JSON.stringify(keys)); } catch { /* ใช้ได้แม้ไม่มี storage */ }
+    };
     const [activeSearch, setActiveSearch] = useState([]);
     const [tablePagination, setTablePagination] = useState(defaultTablePagination);
 
@@ -76,6 +93,16 @@ const MyAccess = () => {
             <Col xs={24} sm={8} md={8} lg={8} xl={8}>
                 <Form.Item label='ชื่อสินค้า' name='stname'>
                     <Input placeholder='ใส่ชื่อสินค้า' />
+                </Form.Item>
+            </Col>
+            <Col xs={24} sm={8} md={8} lg={8} xl={8}>
+                <Form.Item label='เงื่อนไขการชำระเงิน' name='payment'>
+                    <Select placeholder='ทั้งหมด' allowClear options={paymentOptions} style={{height:40}} />
+                </Form.Item>
+            </Col>
+            <Col xs={24} sm={8} md={8} lg={8} xl={8}>
+                <Form.Item label='วันครบกำหนดชำระเงิน' name='duedate'>
+                    <RangePicker placeholder={['เริ่มวันที่', 'ถึงวันที่']} style={{width:'100%', height:40}}  />
                 </Form.Item>
             </Col>
         </Row>
@@ -133,6 +160,10 @@ const MyAccess = () => {
             const arr = data?.bldate.map( m => dayjs(m).format("YYYY-MM-DD") )
             const [bldate_form, bldate_to] = arr; 
             Object.assign(data, {bldate_form, bldate_to});
+        }
+        if( !!data?.duedate) {
+            const [duedate_form, duedate_to] = data.duedate.map( m => dayjs(m).format("YYYY-MM-DD") );
+            Object.assign(data, {duedate_form, duedate_to});
         }
         return data;
     };
@@ -209,6 +240,24 @@ const MyAccess = () => {
     };
 
     const column = accessColumn( {handleEdit, handleDelete, handlePrint, handleView });
+    const visibleColumns = column.filter((col) => FIXED_COLS.includes(col.key) || !hiddenColumns.includes(col.key));
+    const columnSettings = (
+        <Flex vertical gap={8}>
+            {column.filter((col) => col.key !== 'operation').map((col) => (
+                <Checkbox
+                    key={col.key}
+                    checked={FIXED_COLS.includes(col.key) || !hiddenColumns.includes(col.key)}
+                    disabled={FIXED_COLS.includes(col.key)}
+                    onChange={(event) => updateHiddenColumns(event.target.checked
+                        ? hiddenColumns.filter((key) => key !== col.key)
+                        : [...hiddenColumns, col.key])}
+                >
+                    {col.title}
+                </Checkbox>
+            ))}
+            <Button size="small" onClick={() => updateHiddenColumns([])}>แสดงทั้งหมด</Button>
+        </Flex>
+    );
 
     const handleTableChange = (pagination) => {
         const nextPagination = {
@@ -270,7 +319,10 @@ const MyAccess = () => {
                 </Flex>
             </Col>
             <Col span={12} style={{paddingInline:0}}>
-                <Flex gap={4} justify='end'>
+                <Flex gap={4} justify='end' wrap='wrap'>
+                      <Popover title="เลือกคอลัมน์ที่ต้องการแสดง" content={columnSettings} trigger="click" placement="bottomRight">
+                          <Button size="small" icon={<SettingOutlined />}>แสดง/ซ่อนคอลัมน์</Button>
+                      </Popover>
                       <Button  
                       size='small' 
                       className='bn-action bn-center bn-primary-outline justify-center'  
@@ -303,7 +355,7 @@ const MyAccess = () => {
                         title={()=>TitleTable} 
                         size='small' 
                         rowKey="blcode" 
-                        columns={column} 
+                        columns={visibleColumns} 
                         dataSource={accessData} 
                         pagination={tablePagination}
                         onChange={handleTableChange}

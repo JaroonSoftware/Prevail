@@ -55,6 +55,17 @@ function re_cancel(PDO $db, string $code, $user): void
     }
 }
 
+/** รายการสินค้าจากทุกใบวางบิลในใบเสร็จ สำหรับพิมพ์ (ยอดยกมาจากระบบเก่าไม่มีรหัสสินค้า) */
+function re_items(PDO $db, string $code): array
+{
+    return re_query($db, "SELECT d.code,d.blcode,d.dncode,d.stcode,d.qty,d.price,d.unit,i.stnameEN,
+            COALESCE(i.stname, IF(IFNULL(d.stcode,'')='', CONCAT('ยอดขายตามใบ ',d.dncode), d.stcode)) AS stname
+        FROM receipt_detail rd JOIN bl_detail d ON d.blcode=rd.blcode
+        LEFT JOIN items i ON i.stcode=d.stcode
+        LEFT JOIN dnmaster dn ON dn.dncode=d.dncode
+        WHERE rd.recode=? ORDER BY rd.code,dn.dndate IS NULL,dn.dndate,d.socode,d.code", [$code])->fetchAll(PDO::FETCH_ASSOC);
+}
+
 function re_uploads(array $files, int $expected): array
 {
     if ($expected < 1 || empty($files['name']) || !is_array($files['name'])) {

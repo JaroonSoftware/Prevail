@@ -9,7 +9,10 @@ $db = (new DbConnect)->connect();
 $user = prevail_current_user($db, $token);
 $permissions = role_permission($db, $user['type']);
 if (empty($permissions['delivery-note']['edit']) || empty($permissions['sales-order']['edit'])) {
-    prevail_fail('ต้องมีสิทธิ์แก้ไขทั้งใบส่งสินค้าและใบขายสินค้า กรุณาติดต่อผู้ดูแลระบบ', 403);
+    $missing = [];
+    if (empty($permissions['delivery-note']['edit'])) $missing[] = 'ใบส่งของ';
+    if (empty($permissions['sales-order']['edit'])) $missing[] = 'ใบขายสินค้า';
+    prevail_fail('ยังเปลี่ยนลูกค้าไม่ได้ กรุณาให้ผู้ดูแลตรวจสอบสิทธิ์แก้ไขเมนู'.implode(' และ ', $missing), 403);
 }
 $input = prevail_json_body();
 $action = $input['action'] ?? '';
@@ -22,7 +25,7 @@ try {
     $plan = dn_transfer_plan($db, $code, $target, $mode);
     if (empty($plan['blocked'])) {
         if (!$db->query("SHOW TABLES LIKE 'delivery_customer_change'")->fetchColumn()) {
-            throw new RuntimeException('กรุณาให้ผู้ดูแลติดตั้งตารางประวัติการเปลี่ยนลูกค้าก่อนใช้งาน');
+            throw new RuntimeException('ยังไม่มีตารางประวัติการเปลี่ยนลูกค้า กรุณาให้ผู้ดูแลรันไฟล์ 2026-12-15_delivery_customer_change.sql ก่อนใช้งาน');
         }
         if ($action === 'save') {
             dn_transfer_save($db, $plan, (string)($input['revision'] ?? ''), (int)$user['code']);

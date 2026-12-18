@@ -1,4 +1,5 @@
 import DocumentLink from "../../components/DocumentLink";
+import { isCashBill } from "../../utils/cashBill";
 /* eslint-disable react-hooks/exhaustive-deps */
 /* eslint-disable no-unused-vars */
 import React, { useEffect, useState } from "react";
@@ -257,7 +258,7 @@ export default function DeliveryNoteView() {
       align="center"
       style={{ display: "flex", justifyContent: "end" }}
     >
-      {master.can_change_customer && (
+      {master.dncode && (
         <Button icon={<UserSwitchOutlined />} onClick={() => setChangingCustomer(true)}>เปลี่ยนลูกค้า</Button>
       )}
       {master.issue_status === "ยังไม่ตัดสต๊อก" && master.doc_status !== "ยกเลิก" && (
@@ -297,11 +298,9 @@ export default function DeliveryNoteView() {
       </Row>
 
       {changingCustomer && <CustomerChange master={master} onClose={() => setChangingCustomer(false)}
-        onSaved={({ printed }) => {
+        onSaved={() => {
           setChangingCustomer(false);
           setReload((value) => value + 1);
-          message.success("เปลี่ยนลูกค้าในใบขายและใบส่งสินค้าแล้ว");
-          if (printed > 0) message.warning("กรุณาพิมพ์ใบส่งสินค้าใหม่ และเปลี่ยนใบปะหน้าถุงที่พิมพ์ไว้แล้ว", 8);
         }} />}
       <Tabs
         defaultActiveKey="1"
@@ -352,13 +351,13 @@ export default function DeliveryNoteView() {
               <Card>
                 <Space direction="vertical" size="middle" style={{ width: "100%" }}>
                   <Typography.Title level={4}>
-                    ใบวางบิล: <DocumentLink type="blcode" code={billingInfo.blcode} />
+                    {isCashBill(billingInfo.blcode) ? "บิลเงินสด" : "ใบวางบิล"}: <DocumentLink type="blcode" code={billingInfo.blcode} />
                   </Typography.Title>
                   <Button
                     type="primary"
-                    onClick={() => navigate(`/billing/view`, { state: { config: { code: billingInfo.blcode, action: 'view' } } })}                    
+                    onClick={() => navigate(isCashBill(billingInfo.blcode) ? "/receipt/view" : "/billing/view", { state: { config: { code: billingInfo.blcode, action: 'view' } } })}                    
                   >
-                    ไปยังใบวางบิล
+                    {isCashBill(billingInfo.blcode) ? "ไปยังบิลเงินสด" : "ไปยังใบวางบิล"}
                   </Button>
                 </Space>
               </Card>

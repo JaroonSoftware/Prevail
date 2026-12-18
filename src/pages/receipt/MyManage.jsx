@@ -10,7 +10,7 @@ import {
   Typography,
   message,
 } from "antd";
-import { Card, Col, Divider, Flex, Row, Space, Table, InputNumber } from "antd";
+import { Alert, Card, Col, Divider, Flex, Modal, Row, Space, Table, Tabs, InputNumber } from "antd";
 
 import OptionService from "../../service/Options.service";
 import ReceiptService from "../../service/Receipt.service";
@@ -22,10 +22,12 @@ import {
 } from "@ant-design/icons";
 import ModalCustomers from "../../components/modal/customers/ModalCustomers";
 import ModalBilling from "../../components/modal/billing/MyModal";
+import ModalCashDelivery from "../../components/modal/delivery-note-cash/MyModal";
 import ModalPayment from "../../components/modal/payment/MyModal";
 
 import {
   DEFALUT_CHECK_RECEIPT,
+  cashColumns,
   componentsEditable,
   columnsParametersEditable,
 } from "./model";
@@ -42,6 +44,11 @@ const opservice = OptionService();
 const reservice = ReceiptService();
 const blservice = BillingNoteService();
 
+/* ลูกค้าที่มีใบส่งของค้าง (ไม่รวมลูกค้าที่มีแต่ยอดยกมาจากระบบเก่า ซึ่งต้องออกใบวางบิล) */
+const fetchCashCustomers = () => opservice.optionsCustomerPendingBL().then((res) => ({
+  ...res, data: { ...res.data, data: (res.data.data || []).filter((row) => Number(row.pending_dn_count) > 0) },
+}));
+
 const gotoFrom = "/receipt";
 const dateFormat = "DD/MM/YYYY";
 
@@ -55,10 +62,13 @@ function ReceiptManage() {
   /** Modal handle */
   const [openCustomers, setOpenCustomers] = useState(false);
   const [openBilling, setOpenBilling] = useState(false);
+  const [openDelivery, setOpenDelivery] = useState(false);
   const [openPayment, setOpenPayment] = useState(false);
 
   /** Receipt state */
   const creating = config?.action === "create";
+  /* "billing" = ออกจากใบวางบิล, "cash" = บิลเงินสดจากใบส่งของ รับชำระเต็มยอดทันที */
+  const [receiptType, setReceiptType] = useState("billing");
   const [files, setFiles] = useState([]);
   const [saving, setSaving] = useState(false);
   const [reCode, setRECode] = useState(null);
@@ -67,6 +77,7 @@ function ReceiptManage() {
   const [listDetail, setListDetail] = useState([]);
 
   const [formDetail, setFormDetail] = useState(DEFALUT_CHECK_RECEIPT);
+  const isCash = creating ? receiptType === "cash" : !!formDetail.is_cash;
 
   /** ส่วนลดท้ายบิล เลือกได้ทั้ง % และจำนวนเงิน (บาท) */
   const [discountValue, setDiscountValue] = useState(0);
@@ -219,6 +230,20 @@ function ReceiptManage() {
     // console.log(header.balance)
   };
 
+  /* ลูกค้าและรายการของสองแบบมาจากคนละชุด จึงเริ่มเลือกใหม่เมื่อเปลี่ยนแท็บ */
+  const handleChangeType = (type) => {
+    setReceiptType(type);
+    setListDetail([]);
+    setFormDetail((state) => ({ ...DEFALUT_CHECK_RECEIPT, recode: state.recode, redate: state.redate }));
+    form.setFieldsValue({ cuscode: undefined, cusname: undefined });
+  };
+
+  const handleOpenDetail = () => {
+    if (!isCash) return setOpenBilling(true);
+    if (!formDetail.cuscode) return message.warning("กรุณาเลือกลูกค้าก่อน");
+    setOpenDelivery(true);
+  };
+
   const handleChoosedPayment = async (val) => {
     handleSummaryPrice();
     console.log(val);
@@ -226,17 +251,30 @@ function ReceiptManage() {
 
   const handleConfirm = async () => {
     if (saving || isCancelled(formDetail)) return;
-    if (creating && !files.length) return message.warning("กรุณาแนบไฟล์อย่างน้อย 1 ไฟล์");
-    if (!listDetail.length) return message.warning("กรุณาเลือกใบวางบิล");
+    if (creating && !isCash && !files.length) return message.warning("กรุณาแนบไฟล์อย่างน้อย 1 ไฟล์");
+    if (!listDetail.length) return message.warning(isCash ? "กรุณาเลือกใบส่งของ" : "กรุณาเลือกใบวางบิล");
     setSaving(true);
     try {
       await form.validateFields();
-      const header = { ...formDetail, recode: reCode,
+      const header = { ...formDetail, recode: reCode, receipt_type: isCash ? "cash" : "billing",
         redate: dayjs(form.getFieldValue("redate")).format("YYYY-MM-DD"),
         remark: form.getFieldValue("remark") };
       const payload = { header, detail: listDetail };
       const res = creating ? await reservice.create(payload, files) : await reservice.update(payload);
-      message.success("บันทึกใบเสร็จ " + (res.data.data.document_code || reCode) + " สำเร็จ");
+      const saved = res.data.data.document_code || reCode;
+      if (creating && isCash) {
+        Modal.success({
+          title: `ออกบิลเงินสด ${saved} แล้ว`,
+          content: `รับชำระเงินสดเต็มยอด ${formatMoney(Number(formDetail.grand_total_price || 0), 2)} บาท`,
+          okText: "พิมพ์บิลเงินสด",
+          cancelText: "กลับหน้ารายการ",
+          okCancel: true,
+          onOk: () => { window.open(`/re-print/${saved}`, "_blank"); handleClose(); },
+          onCancel: handleClose,
+        });
+        return;
+      }
+      message.success("บันทึกใบเสร็จ " + saved + " สำเร็จ");
       await handleClose();
     } catch (err) {
       message.error(err.response?.data?.message || err.thaiMessage || "บันทึกใบเสร็จไม่สำเร็จ กรุณาตรวจสอบข้อมูลและไฟล์แนบ");
@@ -252,9 +290,10 @@ function ReceiptManage() {
   };
 
 
-  const handleDelete = (blcode) => {
+  const rowKey = isCash ? "dncode" : "blcode";
+  const handleDelete = (code) => {
     const itemDetail = [...listDetail];
-    const newData = itemDetail.filter((item) => item?.blcode !== blcode);
+    const newData = itemDetail.filter((item) => item?.[rowKey] !== code);
     setListDetail([...newData]);
   };
 
@@ -268,8 +307,8 @@ function ReceiptManage() {
         icon={
           <RiDeleteBin5Line style={{ fontSize: "1rem", marginTop: "3px" }} />
         }
-        onClick={() => handleDelete(record?.blcode)}
-        disabled={!record?.blcode || config.action !== "create"}
+        onClick={() => handleDelete(record?.[rowKey])}
+        disabled={!record?.[rowKey] || config.action !== "create"}
       />
     ) : null;
   };
@@ -294,9 +333,9 @@ function ReceiptManage() {
   };
 
   /** setting column table */
-  const prodcolumns = columnsParametersEditable(handleEditCell,  {
-    handleRemove,
-  });
+  const prodcolumns = isCash
+    ? cashColumns({ handleRemove })
+    : columnsParametersEditable(handleEditCell, { handleRemove });
 
   const SectionCustomers = (
     <>
@@ -408,11 +447,9 @@ function ReceiptManage() {
             disabled={!creating}
             icon={<LuPackageSearch style={{ fontSize: "1.2rem" }} />}
             className="bn-center justify-center bn-primary-outline"
-            onClick={() => {
-              setOpenBilling(true);
-            }}
+            onClick={handleOpenDetail}
           >
-            เลือกใบวางบิล
+            {isCash ? "เลือกใบส่งของ" : "เลือกใบวางบิล"}
           </Button>
         </Flex>
       </Col>
@@ -455,7 +492,7 @@ function ReceiptManage() {
           dataSource={listDetail}
           columns={prodcolumns}
           pagination={false}
-          rowKey="blcode"
+          rowKey={rowKey}
           scroll={{ x: "max-content" }}
           locale={{
             emptyText: <span>No data available, please add some data.</span>,
@@ -562,7 +599,7 @@ function ReceiptManage() {
         {top && !creating && <CancelReceipt receipt={formDetail} onCancelled={handleClose} />}
         {!isCancelled(formDetail) && (
           <Button aria-label="บันทึก" type="primary" icon={<SaveFilled />} loading={saving}
-            disabled={creating && !files.length} onClick={handleConfirm}>บันทึก</Button>
+            disabled={creating && !isCash && !files.length} onClick={handleConfirm}>{creating && isCash ? "บันทึกและรับชำระเงิน" : "บันทึก"}</Button>
         )}
       </Space>
     </Flex>
@@ -574,7 +611,17 @@ function ReceiptManage() {
         <Space direction="vertical" className="flex gap-4">
           {actions(true)}
           <CancelledNotice receipt={formDetail} />
-          {creating && <ReceiptFiles files={files} onChange={setFiles} disabled={saving} />}
+          {creating && (
+            <Tabs type="card" activeKey={receiptType} onChange={handleChangeType} tabBarStyle={{ marginBottom: 0 }}
+              items={[
+                { key: "billing", label: "ออกจากใบวางบิล", disabled: saving },
+                { key: "cash", label: "ออกบิลเงินสด", disabled: saving },
+              ]} />
+          )}
+          {creating && isCash && (
+            <Alert type="info" showIcon message="บิลเงินสด: เลือกใบส่งของได้โดยตรง เมื่อบันทึกระบบจะรับชำระเป็นเงินสดเต็มยอดให้ทันที" />
+          )}
+          {creating && <ReceiptFiles files={files} onChange={setFiles} disabled={saving} optional={isCash} />}
           <Form disabled={saving || isCancelled(formDetail)}
             form={form}
             layout="vertical"
@@ -669,8 +716,9 @@ function ReceiptManage() {
           values={(v) => {
             handleChoosedCustomers(v);
           }}
-          fetchOptions={config?.action === "create" ? opservice.optionsCustomerPendingRE : undefined}
-          showPendingBL={config?.action === "create"}
+          fetchOptions={isCash ? fetchCashCustomers : opservice.optionsCustomerPendingRE}
+          showPendingBL={!isCash}
+          showPendingDN={isCash}
         ></ModalCustomers>
       )}
 
@@ -684,6 +732,16 @@ function ReceiptManage() {
           selected={listDetail}
           cuscode={formDetail.cuscode}
         ></ModalBilling>
+      )}
+
+      {openDelivery && (
+        <ModalCashDelivery
+          show={openDelivery}
+          close={() => setOpenDelivery(false)}
+          values={setListDetail}
+          selected={listDetail}
+          cuscode={formDetail.cuscode}
+        />
       )}
 
       {openPayment && (

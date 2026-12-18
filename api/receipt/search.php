@@ -22,7 +22,7 @@ try {
         $where[] = 'a.redate BETWEEN ? AND ?';
         array_push($params, $input['redate_form'], $input['redate_to']);
     }
-    $stmt = $conn->prepare("SELECT c.*,a.*,CONCAT_WS(' ',u.firstname,u.lastname) created_name
+    $stmt = $conn->prepare("SELECT c.*,a.*,EXISTS(SELECT 1 FROM receipt_detail rd WHERE rd.recode=a.recode AND rd.blcode=a.recode) AS is_cash,CONCAT_WS(' ',u.firstname,u.lastname) created_name
         FROM receipt a LEFT JOIN customer c ON a.cuscode=c.cuscode
         LEFT JOIN user u ON a.created_by=u.code WHERE (" . implode(') AND (',$where) . ")
         ORDER BY CHAR_LENGTH(a.recode) DESC,a.recode DESC");

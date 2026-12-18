@@ -13,7 +13,7 @@ const api = path.resolve(__dirname, "../api/receipt");
 const handler = fs.readFileSync(path.join(api, "manage.php"), "utf8");
 const fixture = String.raw`<?php
 define('UPLOAD_ROOT', __DIR__);
-require_once ${JSON.stringify(path.join(api, "workflow.php").replaceAll("\\", "/"))};
+require_once ${JSON.stringify(path.join(api, "cash.php").replaceAll("\\", "/"))};
 $token = (object)['userid'=>42];
 function assert_permission($db,$token,$menu,$action) {
     if ($menu !== 'receipt' || $action !== 'delete') throw new Exception('permission');
@@ -37,6 +37,7 @@ class Statement extends PDOStatement {
         if (substr_count($s,'?')!==count($params)) throw new Exception('placeholder count');
         if (str_contains($s,'FROM bl_master WHERE')) $this->rows=[['cuscode'=>'C','active_status'=>'Y','doc_status'=>'รอออกใบเสร็จรับเงิน','total_price'=>100,'discount'=>5]];
         elseif (str_starts_with($s,'SELECT r.recode')) $this->rows=$case==='duplicate' ? [['RE1']] : [];
+        elseif (str_starts_with($s,'SELECT 1 FROM receipt_detail')) $this->rows=[]; // not a cash bill
         elseif (str_starts_with($s,'SELECT DISTINCT blcode')) $this->rows=['B1','B2'];
         elseif (str_contains($s,'FROM receipt WHERE')) $this->rows=[['active_status'=>$case==='cancelled'?'N':'Y','doc_status'=>'รอชำระเงิน','total_paid'=>$case==='paid'?10:0]];
         elseif (str_contains($s,'FROM receipt_payment')) $this->rows=$case==='payment'?[['code'=>1]]:[];
