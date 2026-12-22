@@ -2,9 +2,13 @@
 include_once(dirname(__FILE__, 2)."/onload.php");
 $db = new DbConnect;
 $conn = $db->connect();
+require_once __DIR__ . "/sale-type.php";
 
 if ($_SERVER["REQUEST_METHOD"] == "GET"){
     try {
+        /* ?sale_type=credit ใช้ตอนวางบิล, cash ใช้ตอนออกบิลเงินสด (ไม่รวมใบขายข้อมูลเก่า) */
+        $type = $_GET['sale_type'] ?? '';
+        $saleType = dn_sale_type_filter($conn, 'd', $type);
         $sql = "
             SELECT
                 c.cuscode, c.cusname, c.prename, b.county_name,
@@ -17,6 +21,7 @@ if ($_SERVER["REQUEST_METHOD"] == "GET"){
             LEFT JOIN county AS b ON c.county_code = b.county_code
             WHERE d.doc_status != 'ยกเลิก'
               AND c.active_status = 'Y'
+              $saleType
               AND d.dncode NOT IN (
                   SELECT DISTINCT bd.dncode
                   FROM bl_detail bd
@@ -35,7 +40,7 @@ if ($_SERVER["REQUEST_METHOD"] == "GET"){
         $res = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         /* ลูกค้าที่มีใบขายข้อมูลเก่ารอวางบิล */
-        try {
+        if ($type !== 'cash') try {
             $have = array_flip(array_column($res, 'cuscode'));
             $lg = $conn->prepare("
                 SELECT c.cuscode, c.cusname, c.prename, b.county_name,

@@ -4,6 +4,7 @@ include_once(dirname(__FILE__, 2)."/onload.php");
 http_response_code(400);
 $db = new DbConnect;
 $conn = $db->connect();
+require_once dirname(__DIR__) . "/common/sale-type.php";
 
 if ($_SERVER["REQUEST_METHOD"] == "POST"){
     $rest_json = file_get_contents("php://input");
@@ -16,6 +17,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST"){
     $cuscode = !empty($cuscode) ? "and c.cuscode like '%$cuscode%'" : "";
     $cusname = !empty($cusname) ? "and c.cusname like '%$cusname%'" : "";
     $created_by = !empty($created_by) ? "and ( u.firstname like '%$created_by%' or u.lastname like '%$created_by%' )" : "";
+    $saleTypeColumn = dn_sale_type_column($conn, 'a');
+    $saleType = in_array($sale_type ?? '', array('credit', 'cash'), true) ? dn_sale_type_filter($conn, 'a', $sale_type) : '';
     $dndate = "";
     if( !empty($dndate_form) && !empty($dndate_to) ) {
         $dndate = "and date_format( a.dndate, '%Y-%m-%d' ) >= '$dndate_form' and date_format( a.dndate, '%Y-%m-%d' ) <= '$dndate_to' ";
@@ -27,7 +30,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST"){
         a.*,
         c.*,
         concat(u.firstname, ' ', u.lastname) created_name,
-        bl.blcode as billing_blcode
+        bl.blcode as billing_blcode $saleTypeColumn
         from dnmaster a
         left join customer c on (a.cuscode = c.cuscode)
         left join user u on a.created_by = u.code
@@ -44,6 +47,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST"){
         $cuscode
         $cusname
         $created_by
+        $saleType
         $dndate
         order by a.created_date desc ;";
 

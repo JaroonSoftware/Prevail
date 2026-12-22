@@ -2,6 +2,7 @@
 ob_start();
 include_once(dirname(__FILE__, 2) . "/onload.php");
 include_once(dirname(__FILE__, 2) . "/common/fnc-code.php");
+require_once dirname(__DIR__) . "/common/sale-type.php";
 
 $db = new DbConnect;
 $conn = $db->connect();
@@ -45,7 +46,7 @@ try {
             1 as del_count,
             dd.qty as del_qty,
             dd.unit as del_unit
-        ";
+        " . dn_sale_type_column($conn, 'dm');
         $sql .= " FROM dnmaster as dm ";
         $sql .= " INNER JOIN customer as c on dm.cuscode = c.cuscode ";
         $sql .= " LEFT JOIN county as co on c.county_code = co.county_code ";
@@ -84,6 +85,7 @@ try {
                 "taxnumber" => $first["taxnumber"],
                 "cusname_en" => $first["cusname_en"],
                 "credit_day" => $first["credit_day"],
+                "sale_type" => $first["sale_type"] ?? "credit",
                 "customer_po" => $first["customer_po"],
                 "remark" => $first["remark"],
                 "payment" => null,

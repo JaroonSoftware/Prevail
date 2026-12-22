@@ -10,6 +10,7 @@ import "./MyPrint.css";
 
 import ReportService from "../../../service/Report.service";
 import { formatMoney } from "../../../utils/util";
+import { billingTotals, rankByBilling } from "../../../utils/customerBilling";
 import { loadMyAccessSearchCookie } from "../../../utils/myaccessSearchCookie";
 import {
   PAGE_COOKIE_KEY,
@@ -28,9 +29,12 @@ function SalesByCustomerPrintPreview() {
   const componentRef = useRef(null);
   const [loading, setLoading] = useState(true);
   const [listDetail, setListDetail] = useState([]);
+  const [billing, setBilling] = useState([]);
   const [searchValues, setSearchValues] = useState({});
   const viewMode = searchValues?.viewMode || CUSTOMER_REPORT_MODE.NORMAL;
-  const modeLabel = viewMode === CUSTOMER_REPORT_MODE.RANKING ? "จัดอันดับ" : "ปกติ";
+  const isRanking = viewMode === CUSTOMER_REPORT_MODE.RANKING;
+  const pageClass = `dry-report-paper-content sales-by-customer-print-page${isRanking ? " sales-by-customer-ranking" : ""}`;
+  const modeLabel = isRanking ? "จัดอันดับ" : "ปกติ";
 
   const handlePrint = useReactToPrint({
     documentTitle: "Sales By Customer Report",
@@ -47,8 +51,9 @@ function SalesByCustomerPrintPreview() {
     rpservice
       .getSalesByCustomer(buildSearchPayload(restored), { ignoreLoading: true })
       .then((res) => {
-        const { data } = res.data;
+        const { data, billing } = res.data;
         setListDetail(Array.isArray(data) ? data : []);
+        setBilling(Array.isArray(billing) ? billing : []);
       })
       .catch((err) => {
         console.log(err);
@@ -65,9 +70,13 @@ function SalesByCustomerPrintPreview() {
 
   const reportTitle = useMemo(() => getCustomerReportTitle(viewMode), [viewMode]);
   const customerRows = useMemo(
-    () => buildCustomerSummary(listDetail, { mode: viewMode }),
-    [listDetail, viewMode]
+    () => {
+      const rows = buildCustomerSummary(listDetail, { mode: viewMode });
+      return isRanking ? rankByBilling(rows, billing) : rows;
+    },
+    [listDetail, billing, viewMode, isRanking]
   );
+  const billTotals = useMemo(() => billingTotals(customerRows), [customerRows]);
   const reportTotals = useMemo(() => buildCustomerTotals(customerRows), [customerRows]);
   const reportPages = useMemo(() => buildCustomerReportPages(customerRows), [customerRows]);
 
@@ -104,7 +113,7 @@ function SalesByCustomerPrintPreview() {
             {reportTitle}
           </Typography.Text>
           <Typography.Text className="dry-report-title-subtitle">
-            สรุปยอดขายแยกตามลูกค้าจากใบส่งของ | โหมด{modeLabel} | ช่วงวันที่ {selectedDateLabel}
+            สรุปยอดขายแยกตามลูกค้าจากใบส่งของและใบขายข้อมูลเก่า | โหมด{modeLabel} | ช่วงวันที่ {selectedDateLabel}
           </Typography.Text>
           <Typography.Text className="dry-report-page-counter">
             หน้า {pageNumber} / {reportPages.length}
@@ -120,7 +129,9 @@ function SalesByCustomerPrintPreview() {
       <div>ชื่อลูกค้า</div>
       <div className="sales-text-right">ยอดก่อน VAT</div>
       <div className="sales-text-right">VAT</div>
-      <div className="sales-text-right">ยอดสุทธิ</div>
+      <div className="sales-text-right">{isRanking ? "ยอดขายสุทธิ" : "ยอดสุทธิ"}</div>
+      {isRanking && <div className="sales-text-right">ยอดวางบิล</div>}
+      {isRanking && <div className="sales-text-right">ยอดจ่ายจริง</div>}
     </div>
   );
 
@@ -136,6 +147,8 @@ function SalesByCustomerPrintPreview() {
       <div className="sales-by-customer-total-net sales-text-right sales-text-accent">
         {formatMoney(reportTotals.totalNet, 2, 2)}
       </div>
+      {isRanking && <div className="sales-text-right">{formatMoney(billTotals.billed, 2, 2)}</div>}
+      {isRanking && <div className="sales-text-right">{formatMoney(billTotals.paid, 2, 2)}</div>}
     </div>
   );
 
@@ -144,7 +157,7 @@ function SalesByCustomerPrintPreview() {
       return (
         <div ref={componentRef}>
           <div className="dry-report-paper">
-            <div className="dry-report-paper-content sales-by-customer-print-page">
+            <div className={pageClass}>
               <ContentHead pageNumber={1} />
               <div className="sales-by-customer-empty-state">
                 <Typography.Title level={4} className="sales-by-customer-empty-title">
@@ -169,7 +182,7 @@ function SalesByCustomerPrintPreview() {
         {reportPages.map((page, pageIndex) => (
           <Fragment key={`page-${pageIndex}`}>
             <div className="dry-report-paper">
-              <div className="dry-report-paper-content sales-by-customer-print-page">
+              <div className={pageClass}>
                 <ContentHead pageNumber={pageIndex + 1} />
                 <div className="dry-report-table-wrap sales-by-customer-table-wrap">
                   <ColumnHeader />
@@ -188,6 +201,8 @@ function SalesByCustomerPrintPreview() {
                         <div className="sales-text-right sales-text-accent">
                           {formatMoney(row.totalNet, 2, 2)}
                         </div>
+                        {isRanking && <div className="sales-text-right">{formatMoney(row.billedTotal, 2, 2)}</div>}
+                        {isRanking && <div className="sales-text-right">{formatMoney(row.paidTotal, 2, 2)}</div>}
                       </div>
                     ))}
                   </div>

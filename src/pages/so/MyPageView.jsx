@@ -14,12 +14,14 @@ import SOService from "../../service/SO.service";
 
 import { TagSalesOrderStatus } from "../../components/badge-and-tag";
 import { formatMoney } from "../../utils/util";
-import { soViewColumns } from "./model";
+import { NO_CANCEL_PERMISSION, soViewColumns } from "./model";
 
 import "./MyPage.css";
 
 import AiSoImportService from "../../service/AiSoImport.service";
 import AuditInfo from "../../components/AuditInfo";
+import SaleTypeTag from "../../components/SaleTypeTag";
+import { isCashSale, saleTypeLabel } from "../../utils/saleType";
 const aiSoService = AiSoImportService();
 const soservice = SOService();
 const dateFormat = "DD/MM/YYYY";
@@ -100,6 +102,7 @@ export default function SOView() {
         label: "สถานะ",
         children: <TagSalesOrderStatus result={h?.doc_status} />,
       },
+      { label: "ประเภทการขาย", children: <SaleTypeTag type={h?.sale_type} /> },
       { label: "รหัสลูกค้า", children: h?.cuscode || "" },
       {
         label: "ชื่อลูกค้า",
@@ -199,7 +202,8 @@ export default function SOView() {
     setDetailItems(d);
   };
 
-  const canCancel = master.active_status === 'Y' && ['รอยืนยันใบขายสินค้า', 'รอออกใบส่งของ'].includes(master.doc_status);
+  const noPermission = !!master.socode && master.can_cancel !== true;
+  const canCancel = !noPermission && master.active_status === 'Y' && ['รอยืนยันใบขายสินค้า', 'รอออกใบส่งของ'].includes(master.doc_status);
   const handleCancel = () => {
     if (!canCancel || !soCode || cancelling) return;
     Modal.confirm({ title: 'ยืนยันยกเลิกใบขาย ' + soCode + '?', okText: 'ยกเลิกใบขาย', cancelText: 'กลับ', okType: 'danger',
@@ -214,6 +218,20 @@ export default function SOView() {
       }
     });
   };
+  /* เปลี่ยนได้แม้ออกใบส่งของแล้ว จนกว่าจะวางบิลหรือออกบิลเงินสด (เซิร์ฟเวอร์ตรวจให้) */
+  const nextType = isCashSale(master.sale_type) ? "credit" : "cash";
+  const handleSaleType = () => Modal.confirm({
+    title: `เปลี่ยนประเภทเป็น "${saleTypeLabel(nextType)}"?`,
+    content: "ใบส่งของที่ออกจากใบขายนี้จะเปลี่ยนประเภทตามไปด้วย",
+    okText: "เปลี่ยนประเภท", cancelText: "กลับ",
+    async onOk() {
+      try {
+        await soservice.changeSaleType(soCode, nextType);
+        setMaster((h) => ({ ...h, sale_type: nextType }));
+        message.success(`เปลี่ยนเป็น${saleTypeLabel(nextType)}แล้ว`);
+      } catch (err) { message.error(err?.response?.data?.message || "เปลี่ยนประเภทไม่สำเร็จ"); }
+    },
+  });
   const handlePrint = () => {
     const url = `/so-print/${soCode}`;
     const newWindow = window.open("", url, url);
@@ -246,7 +264,8 @@ export default function SOView() {
       align="center"
       style={{ display: "flex", justifyContent: "end" }}
     >
-      <Button danger disabled={!canCancel} loading={cancelling} onClick={handleCancel}>ยกเลิกใบขาย</Button>
+      <Button disabled={!soCode || master.active_status !== 'Y'} onClick={handleSaleType}>เปลี่ยนเป็น{saleTypeLabel(nextType)}</Button>
+      <Button danger title={noPermission ? NO_CANCEL_PERMISSION : undefined} disabled={!canCancel} loading={cancelling} onClick={handleCancel}>ยกเลิกใบขาย</Button>
       <Button icon={<PrinterOutlined />} onClick={handlePrint} type="primary" >
         Print SO
       </Button>

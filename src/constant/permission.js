@@ -574,6 +574,9 @@ export const PERMISSION_MENUS = [
   }
 ];
 export const ACTION_LABEL = {view:'ดู',add:'เพิ่ม',edit:'แก้ไข',delete:'ลบ/ยกเลิก'};
+/* ระบุชื่อเอกสารให้ชัด สองเมนูนี้แยกสิทธิ์ลบกัน */
+const DELETE_LABEL = {'sales-order':'ลบ/ยกเลิกใบขายสินค้า','delivery-note':'ลบ/ยกเลิกใบส่งของ'};
+export const actionLabel = (menuKey, action) => (action === 'delete' && DELETE_LABEL[menuKey]) || ACTION_LABEL[action];
 const aliases = {"permissions":"permission","so-print":"sales-order","dn-print":"delivery-note","bl-print":"billing","re-print":"receipt","quo-print":"quotation","catalog-print":"catalog","sales-by-product-print":"so-by-product-report","sales-by-customer-print":"so-by-customer-report","profit-by-product-customer-print":"profit-by-product-customer-report","best-selling-product-print":"best-selling-product-report","outstanding-by-customer-print":"outstanding-by-customer-report","so-by-product-report-print":"so-by-product-report","profit-by-product-customer-report-print":"profit-by-product-customer-report","best-selling-product-report-print":"best-selling-product-report","so-by-customer-report-print":"so-by-customer-report","dry-report-print":"dry-report","noodle-report-print":"noodle-report","fresh-report-print":"fresh-report","special-dry-report-print":"special-dry-report","curry-paste-report-print":"curry-paste-report","fruit-report-print":"fruit-report","outstanding-by-customer-report-print":"outstanding-by-customer-report"};
 export function menuForPath(pathname) { const part = pathname.split('/').filter(Boolean)[0] || ''; return aliases[part] || (PERMISSION_MENUS.some(m=>m.key===part) ? part : null); }
 export function actionForPath(pathname) { if (/\/manage\/create(?:\/|$)|\/ai-import(?:\/|$)/.test(pathname) || pathname === '/ai-purchase-order') return 'add'; if (/\/manage\/edit(?:\/|$)|\/order$/.test(pathname)) return 'edit'; return 'view'; }

@@ -838,7 +838,7 @@ function BillingnoteManage() {
           values={(v) => {
             handleChoosedCustomers(v);
           }}
-          fetchOptions={config?.action === "create" ? opservice.optionsCustomerPendingBL : undefined}
+          fetchOptions={config?.action === "create" ? () => opservice.optionsCustomerPendingBL({}, "credit") : undefined}
           showPendingDN={config?.action === "create"}
         ></ModalCustomers>
       )}

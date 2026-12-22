@@ -27,7 +27,7 @@ export default function ModalDeliverynoteBilling({show, close, cuscode, values, 
 
     const loadDnSummaryOptions = () => {
         setLoadingDn(true);
-        opnService.optionsShipping({ cuscode: cuscode, ignoreLoading: true }).then((res) => {
+        opnService.optionsShipping({ cuscode: cuscode, sale_type: "credit", ignoreLoading: true }).then((res) => {
             let { status, data } = res;
             if (status === 200) {
                 setDnSummaryData(data.data || []);

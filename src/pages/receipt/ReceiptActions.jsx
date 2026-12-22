@@ -5,11 +5,11 @@ import ReceiptService from "../../service/Receipt.service";
 
 export const isCancelled = (row) => row?.active_status === "N" || row?.doc_status === "ยกเลิก";
 
-export function ReceiptFiles({ files, onChange, disabled, optional = false }) {
+export function ReceiptFiles({ files, onChange, disabled }) {
   return (
     <div style={{ padding: 16, background: "#fff", border: "1px solid #d9d9d9", borderRadius: 8 }}>
-      <strong>ไฟล์แนบใบเสร็จรับเงิน {!optional && <span style={{ color: "#cf1322" }}>*</span>}</strong>
-      <p>{optional ? "แนบหรือไม่แนบก็ได้" : "แนบอย่างน้อย 1 ไฟล์ก่อนบันทึก"} ระบบจะอัปโหลดพร้อมสร้างใบเสร็จ</p>
+      <strong>ไฟล์แนบใบเสร็จรับเงิน <span style={{ color: "#cf1322" }}>*</span></strong>
+      <p>แนบอย่างน้อย 1 ไฟล์ก่อนบันทึก ระบบจะอัปโหลดพร้อมสร้างใบเสร็จ</p>
       <Upload name="files" aria-label="ไฟล์แนบใบเสร็จ" multiple disabled={disabled} fileList={files}
         beforeUpload={(file) => {
           if (file.size > 0) return false;
@@ -55,7 +55,7 @@ export function CancelReceipt({ receipt, onCancelled }) {
         cancelButtonProps={{ disabled: busy }} confirmLoading={busy} onOk={cancel}
         onCancel={() => { if (!busy) setOpen(false); }}>
         {cash
-          ? "บิลเงินสดนี้รับชำระเงินแล้ว ระบบจะเก็บประวัติการรับเงินไว้ดูย้อนหลัง และคืนใบส่งของให้วางบิลหรือออกบิลเงินสดใหม่ได้ กรุณาคืนเงินลูกค้าตามจริง"
+          ? "บิลเงินสดนี้รับชำระเงินแล้ว ระบบจะเก็บประวัติการรับเงินไว้ดูย้อนหลัง และคืนใบส่งของให้ออกบิลเงินสดใหม่ได้ กรุณาคืนเงินลูกค้าตามจริง"
           : "ระบบจะเก็บใบเสร็จและไฟล์แนบไว้ดูย้อนหลัง และคืนใบวางบิลที่เกี่ยวข้องให้พร้อมออกใบเสร็จใหม่ หากไม่มีใบเสร็จอื่นอ้างอิงอยู่"}
       </Modal>
     </>

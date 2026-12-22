@@ -11,7 +11,7 @@ import { columns } from "./model";
 import OptionService from "../../../service/Options.service"
 
 const opnService = OptionService();
-export default function ModalDN({show, close,cuscode, values, selected}) {
+export default function ModalDN({show, close,cuscode, saleType, values, selected}) {
     const [form] = Form.useForm();
     /** handle state */
     const [soData, setSOData] = useState([]);
@@ -105,7 +105,7 @@ export default function ModalDN({show, close,cuscode, values, selected}) {
     useEffect( () => {
         const onload = () =>{
             setLoading(true);
-            opnService.optionsSO({cuscode:cuscode}).then((res) => {
+            opnService.optionsSO({cuscode:cuscode, ...(saleType ? {sale_type:saleType} : {})}).then((res) => {
                 let { status, data } = res;
                 if (status === 200) {
                     setSOData(data.data);

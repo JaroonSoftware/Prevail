@@ -15,6 +15,7 @@ const CatalogService = () => {
   const deleted = (code, config = {}) => api.delete(`${API_URL.API_MANAGE}?code=${code}`, config);
   const get = (code, config = {}) => api.get(`${API_URL.API_MANAGE}?code=${code}`, config);
   const getcode = (config = {}) => api.get(`${API_URL.API_GETCODE}`, { ignoreLoading : true, ...config });
+  const overview = (config = {}) => api.get(`/catalog/overview.php`, config);
   const search = (parm = {}, config = {}) => api.post(`${API_URL.API_SEARCH}`, parm, {...config, cancle: true});
 
   return {
@@ -24,6 +25,7 @@ const CatalogService = () => {
     get,
     getcode,
     search,
+    overview,
 
   };
 };

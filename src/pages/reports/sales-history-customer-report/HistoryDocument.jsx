@@ -21,7 +21,9 @@ function Header({ filters, generatedAt, number, total, mode }) {
     <h2>{REPORT_TITLE}</h2>
     <div className="history-headline"><span>รหัสลูกค้า {filters.customer_from || 'ทั้งหมด'} ถึง {filters.customer_to || 'ทั้งหมด'}</span><span>วันที่ : {thaiDate(generatedAt)}</span></div>
     <div>วันที่จาก {thaiDate(filters.date_from)} ถึง {thaiDate(filters.date_to)}</div>
-    <div>รหัสสินค้า {filters.item_from || 'ทั้งหมด'} ถึง {filters.item_to || 'ทั้งหมด'}</div>
+    {mode === 'product'
+      ? <div>รหัสสินค้า {filters.item_from || 'ทั้งหมด'} ถึง {filters.item_to || 'ทั้งหมด'}</div>
+      : <div>ชื่อสินค้า {filters.item_name || 'ทั้งหมด'}</div>}
   </header>;
 }
 function ReportRow({ item, measure = false, mode, ...props }) {

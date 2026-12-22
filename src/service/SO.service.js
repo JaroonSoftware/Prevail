@@ -5,6 +5,7 @@ const API_URL = {
   API_GET_BYCUS: `/so/get-by-cus.php`,
   API_GETCODE: `/so/get-socode.php`, 
   API_LIST: `/so/list.php`, 
+  API_SALE_TYPE: `/so/sale-type.php`,
   API_PICKUP_LIST: `/so/pickuplist.php`,   
 };
   
@@ -12,6 +13,7 @@ const SOService = () => {
   
   const create = (parm = {}, config = {}) => api.post(`${API_URL.API_MANAGE}`, parm, config);
   const update = (parm = {}, config = {}) => api.put(`${API_URL.API_MANAGE}`, parm, config);
+  const changeSaleType = (socode, sale_type, config = {}) => api.post(API_URL.API_SALE_TYPE, { socode, sale_type }, config);
   const deleted = (code, config = {}) => api.delete(`${API_URL.API_MANAGE}?code=${code}`, config);
   const get = (code, config = {}) => api.get(`${API_URL.API_MANAGE}?code=${code}`, config);
   const getlist = (parm = {}, config = {}) => api.post(`${API_URL.API_LIST}`, parm, config);
@@ -26,6 +28,7 @@ const SOService = () => {
   return {
     create,
     update,
+    changeSaleType,
     deleted,
     get, 
     getlist,

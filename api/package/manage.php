@@ -1,6 +1,7 @@
 <?php
 
 require_once dirname(__DIR__) . "/common/packing.php";
+require_once dirname(__DIR__) . "/common/permission.php";
 ob_start();
 include_once(dirname(__FILE__, 2) . "/onload.php");
 include_once(dirname(__FILE__, 2) . "/common/fnc-code.php");
@@ -146,7 +147,7 @@ try {
         http_response_code(200);
         echo json_encode(array("data" => array("code" => $code)));
     } else if ($_SERVER["REQUEST_METHOD"] == "DELETE") {
-        // $code = $_DELETE["code"];
+        assert_permission($conn, $token, "sales-order", "delete"); // ยกเลิกใบขาย ใช้สิทธิ์เดียวกับหน้าใบขาย
         $socode = $_GET["code"];
 
         $sql = "update somaster set active_status = 'N',doc_status = 'ยกเลิก' where socode = :socode";

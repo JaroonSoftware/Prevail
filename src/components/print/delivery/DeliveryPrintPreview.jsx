@@ -14,6 +14,7 @@ import thaiBahtText from "thai-baht-text";
 import dayjs from "dayjs";
 import { comma, formatMoney } from "../../../utils/util";
 import { roundBaht } from "../../../utils/deliveryAmounts";
+import { isCashSale } from "../../../utils/saleType";
 import { PiPrinterFill } from "react-icons/pi";
 import { LoadingOutlined } from "@ant-design/icons";
 import { Spin } from "antd";
@@ -45,7 +46,7 @@ export default function DeliveryPrintPreview(props) {
   const handleAfterPrint = () => {
     const eventId = uuidv4();
     Modal.confirm({
-      title: "พิมพ์ใบส่งสินค้าสำเร็จแล้วใช่หรือไม่",
+      title: `พิมพ์${isCash ? "บิลเงินสด" : "ใบส่งสินค้า"}สำเร็จแล้วใช่หรือไม่`,
       content: "กดยืนยันเพื่อบันทึกจำนวนครั้งพิมพ์เพิ่ม 1 ครั้ง",
       okText: "พิมพ์สำเร็จ",
       cancelText: "ยกเลิก / พิมพ์ไม่สำเร็จ",
@@ -119,6 +120,8 @@ export default function DeliveryPrintPreview(props) {
   const ROWS_PER_PAGE = 16;
 
   const dnDiscount = Number(hData?.discount || 0);
+  /* ใบส่งของประเภทบิลเงินสด: พิมพ์จากหน้าใบส่งของเป็นบิลเงินสดได้เลย */
+  const isCash = isCashSale(hData?.sale_type);
   const pages = useMemo(() => {
     const list = Array.isArray(details) ? details : [];
     const out = [];
@@ -166,7 +169,7 @@ export default function DeliveryPrintPreview(props) {
          - หาจำนวนหน้าน้อยที่สุดก่อน แล้วกระจายแถวเท่าๆ กัน (หน้าแรกๆ ได้มากกว่าหรือเท่ากับหน้าหลัง)
          เช่น 32 แถว: เดิม 16 / 1 / 15  ->  11 / 11 / 10 */
       /* มีส่วนลด = ท้ายหน้ามีเพิ่ม 2 บรรทัด (รวมเงิน/ส่วนลด) จึงเว้นแถวเพิ่ม */
-      const lastCap = ROWS_PER_PAGE - (dnDiscount > 0 ? 3 : 1);
+      const lastCap = ROWS_PER_PAGE - (dnDiscount > 0 ? 3 : 1) - (isCash ? 1 : 0); // บิลเงินสดมีบรรทัดผู้รับเงินเพิ่ม
       let pagesLeft = groupRows.length <= lastCap ? 1 : 1 + Math.ceil((groupRows.length - lastCap) / ROWS_PER_PAGE);
       while (remainingRows.length > 0) {
         const isSummaryPage = pagesLeft <= 1;
@@ -202,7 +205,7 @@ export default function DeliveryPrintPreview(props) {
     }
 
     return out;
-  }, [details, dnDiscount]);
+  }, [details, dnDiscount, isCash]);
 
   const totalPages = pages.length || 1;
 
@@ -226,7 +229,7 @@ export default function DeliveryPrintPreview(props) {
           <span className="dn-bold">เลขประจำตัวผู้เสียภาษี</span> 0835561011645
           <span className="dnf-tax-branch">สำนักงานใหญ่</span>
         </div>
-        <div className="dnf-title">ใบส่งสินค้า/ใบแจ้งหนี้</div>
+        <div className="dnf-title">{isCash ? "ใบเสร็จรับเงิน" : "ใบส่งสินค้า/ใบแจ้งหนี้"}</div>
       </div>
 
       <div className="dnf-info">
@@ -262,11 +265,12 @@ export default function DeliveryPrintPreview(props) {
           <div>{hData?.customer_po ? `PO ${hData.customer_po}` : ""}</div>
 
           {/* "เครดิต 30 วัน ครบกำหนด ..." ยาวเกินช่องป้าย (เดิมทับกัน) -> ใช้บรรทัดเต็มความกว้าง */}
-          <div style={{ gridColumn: "1 / -1", whiteSpace: "nowrap" }}>
+          {/* บิลเงินสดไม่มีเครดิตและวันครบกำหนด */}
+          {!isCash && <div style={{ gridColumn: "1 / -1", whiteSpace: "nowrap" }}>
             {creditDay !== null
               ? `เครดิต ${creditDay} วัน  ครบกำหนด ${formatBE(dayjs(printDate).add(creditDay, "day"))}`
               : "เครดิต"}
-          </div>
+          </div>}
 
           <div>เขตการขาย</div>
           <div>{hData?.county_name && hData.county_name !== "-" ? hData.county_name : ""}</div>
@@ -346,6 +350,7 @@ export default function DeliveryPrintPreview(props) {
       <div className="dnf-recv">
         <div>ได้รับสินค้าตามรายการข้างบนนี้ไว้ถูกต้อง</div>
         <div>Received by/ผู้รับสินค้า ________________ วันที่ ___/___/___</div>
+        {isCash && <div>ชำระเป็นเงินสด ผู้รับเงิน ________________ วันที่ ___/___/___</div>}
       </div>
       <div className="dnf-rule" />
       {/* เวลาที่กดพิมพ์จริง ไม่ใช่ ivdate/dndate ที่เก็บแค่วันที่ */}

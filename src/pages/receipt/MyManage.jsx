@@ -44,8 +44,8 @@ const opservice = OptionService();
 const reservice = ReceiptService();
 const blservice = BillingNoteService();
 
-/* ลูกค้าที่มีใบส่งของค้าง (ไม่รวมลูกค้าที่มีแต่ยอดยกมาจากระบบเก่า ซึ่งต้องออกใบวางบิล) */
-const fetchCashCustomers = () => opservice.optionsCustomerPendingBL().then((res) => ({
+/* ลูกค้าที่มีใบส่งของประเภทบิลเงินสดค้างออกบิล (ไม่รวมลูกค้าที่มีแต่ยอดยกมาจากระบบเก่า ซึ่งต้องออกใบวางบิล) */
+const fetchCashCustomers = () => opservice.optionsCustomerPendingBL({}, "cash").then((res) => ({
   ...res, data: { ...res.data, data: (res.data.data || []).filter((row) => Number(row.pending_dn_count) > 0) },
 }));
 
@@ -251,7 +251,7 @@ function ReceiptManage() {
 
   const handleConfirm = async () => {
     if (saving || isCancelled(formDetail)) return;
-    if (creating && !isCash && !files.length) return message.warning("กรุณาแนบไฟล์อย่างน้อย 1 ไฟล์");
+    if (creating && !files.length) return message.warning("กรุณาแนบไฟล์อย่างน้อย 1 ไฟล์");
     if (!listDetail.length) return message.warning(isCash ? "กรุณาเลือกใบส่งของ" : "กรุณาเลือกใบวางบิล");
     setSaving(true);
     try {
@@ -599,7 +599,7 @@ function ReceiptManage() {
         {top && !creating && <CancelReceipt receipt={formDetail} onCancelled={handleClose} />}
         {!isCancelled(formDetail) && (
           <Button aria-label="บันทึก" type="primary" icon={<SaveFilled />} loading={saving}
-            disabled={creating && !isCash && !files.length} onClick={handleConfirm}>{creating && isCash ? "บันทึกและรับชำระเงิน" : "บันทึก"}</Button>
+            disabled={creating && !files.length} onClick={handleConfirm}>{creating && isCash ? "บันทึกและรับชำระเงิน" : "บันทึก"}</Button>
         )}
       </Space>
     </Flex>
@@ -619,9 +619,9 @@ function ReceiptManage() {
               ]} />
           )}
           {creating && isCash && (
-            <Alert type="info" showIcon message="บิลเงินสด: เลือกใบส่งของได้โดยตรง เมื่อบันทึกระบบจะรับชำระเป็นเงินสดเต็มยอดให้ทันที" />
+            <Alert type="info" showIcon message="บิลเงินสด: แสดงเฉพาะใบส่งของที่ใบขายระบุเป็นบิลเงินสด เมื่อบันทึกระบบจะรับชำระเป็นเงินสดเต็มยอดให้ทันที" />
           )}
-          {creating && <ReceiptFiles files={files} onChange={setFiles} disabled={saving} optional={isCash} />}
+          {creating && <ReceiptFiles files={files} onChange={setFiles} disabled={saving} />}
           <Form disabled={saving || isCancelled(formDetail)}
             form={form}
             layout="vertical"

@@ -1,7 +1,7 @@
 import DocumentNumberPreview from "../../components/DocumentNumberPreview";
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useEffect, useState, useRef } from "react";
-import { confirmLineValues } from "../../utils/lineValueWarning";
+import { confirmLineValues, invalidLineMessage, nextRowId } from "../../utils/lineValueWarning";
 import { describeError } from "../../utils/errorThai";
 import {
   Button,
@@ -11,6 +11,7 @@ import {
   Form,
   Input,
   Modal,
+  Radio,
   Table,
   Typography,
   message,
@@ -40,6 +41,8 @@ import { TbSquareRoundedX, TbExclamationCircle } from "react-icons/tb";
 import { RiDeleteBin5Line } from "react-icons/ri";
 import { LuPackagePlus } from "react-icons/lu";
 import AuditInfo from "../../components/AuditInfo";
+import { SALE_TYPES } from "../../utils/saleType";
+import { NO_CANCEL_PERMISSION } from "./model";
 
 const opservice = OptionService();
 const soservice = SOService();
@@ -382,7 +385,8 @@ function MyManage() {
     if (!(await confirmDuplicateItem(listDetail, { stcode: opt.stcode, stname: opt.stname || opt.label }))) return;
     const price = Number(opt.price ?? p.price ?? 0);
     const qty = Number(p.qty ?? 1);
-    if (!(await confirmLineValues([{ stcode: opt.stcode, stname: opt.stname || opt.label, qty, price }], ["qty", "price"], "เพิ่มรายการต่อ"))) return;
+    if (!(qty > 0)) return message.warning("จำนวนต้องมากกว่า 0");
+    if (!(await confirmLineValues([{ stcode: opt.stcode, stname: opt.stname || opt.label, qty, price }], ["price"], "เพิ่มรายการต่อ"))) return;
     if (request !== itemRequest.current) return message.warning("วันที่นัดส่งมีการเปลี่ยนแปลง กรุณาเลือกสินค้าอีกครั้ง");
     let savedRows = null;
     {
@@ -391,10 +395,10 @@ function MyManage() {
       const seq = Number(p.seq) || Infinity;
       const row = {
         _poSeq: seq,
-        _rid: Math.max(0, ...state.map((d) => Number(d._rid) || 0)) + 1,
+        _rid: nextRowId(state),
         stcode: opt.stcode,
         stname: opt.stname || opt.label,
-        qty: qty < 0 ? 1 : qty,
+        qty,
         price,
         unit: opt.unit,
         catalog_code: opt.catalog_code,
@@ -518,6 +522,8 @@ function MyManage() {
           discount_pct: Number(formDetail?.discount_pct || 0),
         };
         const detail = listDetail;
+        const invalid = invalidLineMessage(detail);
+        if (invalid) return message.warning(invalid);
         if (!(await confirmLineValues(detail))) return;
         if (catalogBusy.current || catalogRequest !== itemRequest.current) {
           return message.warning("ราคาเปลี่ยนระหว่างตรวจรายการ กรุณาตรวจสอบแล้วบันทึกอีกครั้ง");
@@ -698,7 +704,7 @@ function MyManage() {
     setListDetail((state) => [
       ...state,
       {
-        _rid: state.length + 1,
+        _rid: nextRowId(state),
         stcode: "",
         stname: "",
         qty: 1,
@@ -766,6 +772,15 @@ function MyManage() {
           <Col xs={24} sm={24} md={12} lg={12} xl={12} xxl={12}>
             <Form.Item name="cusname" label="ชื่อลูกค้า" className="!mb-1">
               <Input placeholder="Customer Name." readOnly />
+            </Form.Item>
+          </Col>
+          <Col xs={24} sm={24} md={24} lg={24}>
+            <Form.Item label="ประเภทการขาย" required className="!mb-1"
+              extra={formDetail?.has_dn ? "ออกใบส่งของแล้ว เปลี่ยนประเภทได้ที่หน้าดูใบขายสินค้า" : "ใบส่งของและใบเสร็จจะเป็นประเภทเดียวกับใบขาย เลือกข้ามประเภทไม่ได้"}>
+              <Radio.Group optionType="button" buttonStyle="solid" size="large" options={SALE_TYPES}
+                aria-label="ประเภทการขาย" disabled={!!formDetail?.has_dn}
+                value={formDetail?.sale_type || "credit"}
+                onChange={(event) => setFormDetail((state) => ({ ...state, sale_type: event.target.value }))} />
             </Form.Item>
           </Col>
           <Col xs={24} sm={24} md={6} lg={6}>
@@ -1025,6 +1040,8 @@ function MyManage() {
               onClick={() => handleCancleSO()}
               className="bn-center justify-center"
               style={{ width: "9.5rem" }}
+              disabled={formDetail.can_cancel !== true}
+              title={formDetail.can_cancel !== true ? NO_CANCEL_PERMISSION : undefined}
               danger
             >
               ยกเลิกใบขายสินค้า

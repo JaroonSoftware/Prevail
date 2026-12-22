@@ -8,6 +8,7 @@
    ใบวางบิลภายในไม่ใช้เลข BI และไม่แสดงในหน้าใบวางบิล
    ============================================================================ */
 require_once dirname(__DIR__) . '/common/discount.php';
+require_once dirname(__DIR__) . '/common/sale-type.php';
 require_once __DIR__ . '/workflow.php';
 
 const CASH_PAID_SO = 'ชำระครบแล้ว';
@@ -24,14 +25,15 @@ function re_note_bill(PDO $db, string $dncode)
         WHERE d.dncode=? AND b.active_status='Y' AND COALESCE(b.doc_status,'')<>'ยกเลิก' LIMIT 1 FOR UPDATE", [$dncode])->fetchColumn();
 }
 
-/** ใบส่งของของลูกค้าที่ยังไม่วางบิลและยังไม่ออกบิลเงินสด (ยอดคิดจากรายการสินค้า แบบเดียวกับใบวางบิล) */
+/** ใบส่งของของลูกค้าประเภทบิลเงินสดที่ยังไม่ออกบิล (ยอดคิดจากรายการสินค้า แบบเดียวกับใบวางบิล) */
 function re_cash_notes(PDO $db, string $cuscode): array
 {
     $discount = so_discount_ready($db) ? 'COALESCE(m.discount,0)' : '0';
+    $saleType = dn_sale_type_filter($db, 'm', 'cash');
     return re_query($db, "SELECT m.dncode,m.dndate,m.cuscode,m.doc_status,c.prename,c.cusname,
             SUM(d.qty*d.price) AS total_price,$discount AS discount,0 AS legacy
         FROM dnmaster m JOIN dndetail d ON d.dncode=m.dncode JOIN customer c ON c.cuscode=m.cuscode
-        WHERE m.cuscode=? AND m.doc_status<>'ยกเลิก' AND NOT EXISTS (
+        WHERE m.cuscode=? AND m.doc_status<>'ยกเลิก' $saleType AND NOT EXISTS (
             SELECT 1 FROM bl_detail x JOIN bl_master b ON b.blcode=x.blcode
             WHERE x.dncode=m.dncode AND b.active_status='Y' AND COALESCE(b.doc_status,'')<>'ยกเลิก')
         GROUP BY m.dncode ORDER BY m.dndate DESC,m.dncode DESC", [$cuscode])->fetchAll(PDO::FETCH_ASSOC);
@@ -59,6 +61,7 @@ function re_create_cash(PDO $db, string $code, array $header, array $detail, $us
         if (!$row || $row['cuscode'] !== $header['cuscode'] || $row['doc_status'] === 'ยกเลิก') {
             throw new RuntimeException("ใบส่งของ $note ถูกยกเลิกหรือลูกค้าไม่ตรงกัน กรุณาเลือกรายการใหม่");
         }
+        dn_assert_sale_type($db, $note, 'cash');
         if ($bill = re_note_bill($db, $note)) {
             throw new RuntimeException("ใบส่งของ $note อยู่ในเอกสาร $bill แล้ว กรุณาเลือกรายการใหม่");
         }
@@ -107,7 +110,7 @@ function re_update_cash(PDO $db, string $code, string $date, $user): void
         [$date,$date,$user,$code]);
 }
 
-/** ยกเลิกบิลเงินสดทั้งใบ: คืนใบส่งของให้วางบิลหรือออกบิลใหม่ได้ เก็บรายการรับเงินไว้ดูย้อนหลัง */
+/** ยกเลิกบิลเงินสดทั้งใบ: คืนใบส่งของให้ออกบิลเงินสดใหม่ได้ เก็บรายการรับเงินไว้ดูย้อนหลัง */
 function re_cancel_cash(PDO $db, string $code, $user): void
 {
     re_query($db, 'SELECT blcode FROM bl_master WHERE blcode=? FOR UPDATE', [$code]);

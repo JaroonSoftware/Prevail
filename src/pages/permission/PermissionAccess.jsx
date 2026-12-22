@@ -28,7 +28,7 @@ import {
 } from "@ant-design/icons";
 
 import PermissionService from "../../service/Permission.service";
-import { ACTION_LABEL } from "../../constant/permission";
+import { actionLabel } from "../../constant/permission";
 import { usePermission } from "../../store/context/permission-context";
 
 const permissionService = PermissionService();
@@ -248,7 +248,7 @@ const PermissionAccess = () => {
                 checked={isAdmin || !!cur[a]}
                 onChange={(e) => toggle(role.role_code, menu.key, a, e.target.checked)}
               >
-                {ACTION_LABEL[a]}
+                {actionLabel(menu.key, a)}
               </Checkbox>
             ))}
           </Flex>
@@ -311,7 +311,7 @@ const PermissionAccess = () => {
   return (
     <div className="layout-content px-3 sm:px-5 md:px-5">
       <Space direction="vertical" size="middle" style={{ display: "flex" }}>
-        <Alert type="warning" showIcon message="อยู่ระหว่างเตรียมเปิดใช้ระบบสิทธิ์" description="ตารางนี้บันทึกค่ากลุ่มผู้ใช้ได้หลังติดตั้งฐานข้อมูล แต่ยังไม่เปลี่ยนสิทธิ์เข้าใช้งานของหน้าเดิมจนกว่าจะเปิดใช้การตรวจสิทธิ์ทั้งระบบ" />
+        <Alert type="warning" showIcon message="อยู่ระหว่างเตรียมเปิดใช้ระบบสิทธิ์" description="ตารางนี้บันทึกค่ากลุ่มผู้ใช้ได้หลังติดตั้งฐานข้อมูล แต่ยังไม่เปลี่ยนสิทธิ์เข้าใช้งานของหน้าเดิมจนกว่าจะเปิดใช้การตรวจสิทธิ์ทั้งระบบ ยกเว้นสิทธิ์ลบ/ยกเลิกของใบขายสินค้า ใบส่งของ ใบเสร็จรับเงิน และรับสินค้า ที่มีผลทันที (ยกเลิกใบส่งของจะยกเลิกใบขายที่อ้างอิงด้วย จึงต้องมีสิทธิ์ลบทั้งสองเมนู)" />
         <Card>
           <Flex justify="space-between" align="center" style={{ marginBottom: 12 }} wrap="wrap" gap={8}>
             <Typography.Title level={3} className="m-0">

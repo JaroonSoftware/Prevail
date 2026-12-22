@@ -7,6 +7,7 @@
    ============================================================================ */
 ob_start();
 include_once(dirname(__FILE__, 2) . "/../onload.php");
+require_once dirname(__DIR__, 2) . '/common/sale-type.php';
 http_response_code(400);
 $db = new DbConnect;
 $conn = $db->connect();
@@ -20,6 +21,8 @@ function pb_mode($v): string
 function pb_union(PDO $conn, string $mode = 'pending'): string
 {
     $activeBill = "bm.active_status = 'Y' AND COALESCE(bm.doc_status,'') <> 'ยกเลิก'";
+    /* บิลเงินสดไม่ต้องวางบิล จึงไม่นับในรายงานนี้ */
+    $saleType = dn_sale_type_filter($conn, 'a', 'credit');
     /* ใบวางบิลที่ใช้งานอยู่ของเอกสารนี้ (ถ้ามี) */
     $blOf = function ($col) use ($activeBill) {
         return "(SELECT MAX(bd.blcode) FROM bl_detail bd INNER JOIN bl_master bm ON bm.blcode = bd.blcode
@@ -37,7 +40,7 @@ function pb_union(PDO $conn, string $mode = 'pending'): string
                          SUM(IFNULL(d.qty,0) * IFNULL(d.price,0) * (1 + IFNULL(i.vat,0) / 100)) AS sub_vat
                   FROM dndetail d LEFT JOIN items i ON i.stcode = d.stcode
                   GROUP BY d.dncode) t ON t.dncode = a.dncode
-            WHERE COALESCE(a.doc_status,'') <> 'ยกเลิก'";
+            WHERE COALESCE(a.doc_status,'') <> 'ยกเลิก' $saleType";
     $hasLegacy = (bool)$conn->query("SHOW TABLES LIKE 'legacy_sales'")->fetch();
     if ($hasLegacy) {
         $sql .= " UNION ALL

@@ -21,6 +21,19 @@ export function lineInputProps(field, value) {
   };
 }
 
+/** เลขอ้างอิงแถวใหม่: ห้ามใช้จำนวนแถว + 1 เพราะซ้ำกับแถวเดิมได้หลังลบแถว */
+export const nextRowId = (rows) => Math.max(0, ...rows.map((row) => Number(row._rid) || 0)) + 1;
+
+/** ค่าที่บันทึกไม่ได้: จำนวนต้องมากกว่า 0 และราคาต้องไม่ติดลบ */
+export function invalidLineMessage(rows) {
+  const toNumber = (value) => Number(String(value ?? "").replace(/,/g, "").trim());
+  for (const [index, row] of rows.entries()) {
+    const reason = !(toNumber(row.qty) > 0) ? "จำนวนต้องมากกว่า 0" : toNumber(row.price) < 0 ? "ราคาต้องไม่ติดลบ" : "";
+    if (reason) return `แถวที่ ${index + 1} ${[row.stcode, row.stname].filter(Boolean).join(" ")}: ${reason}`;
+  }
+  return "";
+}
+
 export function confirmLineValues(rows, fields = ["qty", "price"], action = "บันทึกต่อ") {
   const warnings = [];
   rows.forEach((row, index) => {

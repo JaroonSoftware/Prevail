@@ -7,6 +7,7 @@ require_once __DIR__ . "/source-line-map.php";
 require_once __DIR__ . '/cancel-with-sales.php';
 require_once dirname(__DIR__) . "/common/permission.php";
 require_once dirname(__DIR__) . "/common/discount.php";
+require_once dirname(__DIR__) . "/common/sale-type.php";
 
 $db = new DbConnect;
 $conn = $db->connect();
@@ -26,6 +27,7 @@ try {
         $rest_json = file_get_contents("php://input");
         $_POST = json_decode($rest_json, true);
         extract($_POST, EXTR_OVERWRITE, "_");
+        check_sales_lines($detail);
         check_sales_quantities($conn, $detail, ['sodetail.qty','sodetail.delamount','dndetail.qty','bl_detail.qty']);
 
         // var_dump($_POST);
@@ -72,12 +74,18 @@ try {
         }
 
         /* ใบขายที่ยังไม่ยืนยัน ห้ามออกใบส่งของ */
-        $stmtSo = $conn->prepare("SELECT doc_status, active_status, cuscode FROM somaster WHERE socode = :s FOR UPDATE");
+        $stmtSo = $conn->prepare("SELECT doc_status, active_status, cuscode" . (sale_type_ready($conn) ? ', sale_type' : '') . " FROM somaster WHERE socode = :s FOR UPDATE");
         $stmtSo->execute(['s' => $socodeSrc]);
         $sourceOrder = $stmtSo->fetch(PDO::FETCH_ASSOC);
         if ($sourceOrder && $sourceOrder['cuscode'] !== ((object)$header)->cuscode) throw new Exception('ลูกค้าในใบขายเปลี่ยนไป กรุณาโหลดใบขายใหม่');
         if (!$sourceOrder || $sourceOrder['active_status'] !== 'Y' || $sourceOrder['doc_status'] === 'ยกเลิก') throw new PDOException("ใบขายสินค้า $socodeSrc ถูกยกเลิกหรือไม่ได้เปิดใช้งาน ไม่สามารถออกใบส่งของได้");
         if ($sourceOrder['doc_status'] === 'รอยืนยันใบขายสินค้า') throw new PDOException("ใบขายสินค้า $socodeSrc ยังไม่ได้ยืนยัน กรุณายืนยันใบขายก่อนออกใบส่งของ");
+
+        /* หน้าเว็บเลือกประเภทก่อนเลือกใบขาย: ต้องตรงกับใบขายจริง */
+        $wantType = ((array)$header)['sale_type'] ?? null;
+        if ($wantType !== null && isset($sourceOrder['sale_type']) && $sourceOrder['sale_type'] !== sale_type_value($wantType)) {
+            throw new Exception("ใบขายสินค้า $socodeSrc เป็นประเภท" . SALE_TYPES[$sourceOrder['sale_type']] . ' ไม่ตรงกับประเภทใบส่งของที่เลือก');
+        }
 
         // กันออกใบส่งของซ้ำจากใบขายสินค้าเดิม (เช็คทั้งเลข DN ใหม่ และเลข IV แบบเดิมที่ยังไม่ได้แปลง)
         $stmtChk = $conn->prepare("SELECT doc_status FROM dnmaster where dncode IN (:dncode, :socode) AND COALESCE(doc_status, '') <> 'ยกเลิก' FOR UPDATE");
@@ -201,6 +209,7 @@ try {
         $rest_json = file_get_contents("php://input");
         $_PUT = json_decode($rest_json, true);
         extract($_PUT, EXTR_OVERWRITE, "_");
+        check_sales_lines($detail);
         check_sales_quantities($conn, $detail, ['sodetail.qty','sodetail.delamount','dndetail.qty','bl_detail.qty']);
         $header = (object)$header;
         $lockDn = $conn->prepare("SELECT * FROM dnmaster WHERE dncode = :d FOR UPDATE");
@@ -372,6 +381,12 @@ try {
                 $insDn->execute($dnParams);
                 $changedOrders[$so] = true;
             }
+            /* ใบส่งของ 1 ใบ มีได้ประเภทการขายเดียว */
+            if (sale_type_ready($conn)) {
+                $types = $conn->prepare('SELECT COUNT(DISTINCT s.sale_type) FROM dndetail d JOIN somaster s ON s.socode = d.socode WHERE d.dncode = ?');
+                $types->execute(array($header->dncode));
+                if ((int)$types->fetchColumn() > 1) throw new Exception('ใบขายที่เลือกเป็นคนละประเภทกับใบส่งของนี้ (วางบิล / บิลเงินสด) เพิ่มรายการข้ามประเภทไม่ได้');
+            }
         }
 
         foreach ($detail as $value) {
@@ -463,7 +478,9 @@ try {
         http_response_code(200);
         echo json_encode(array("data" => array("code" => $code)));
     } else  if ($_SERVER["REQUEST_METHOD"] == "DELETE") {
+        /* ยกเลิกใบส่งของจะยกเลิกใบขายที่อ้างอิงด้วย จึงต้องมีสิทธิ์ทั้งสองเมนู */
         assert_permission($conn, $token, "delivery-note", "delete");
+        assert_permission($conn, $token, "sales-order", "delete");
         lock_document_numbers($conn);
         $cancelledOrders = cancel_delivery_with_sales($conn, (string)($_GET["code"] ?? ''), (int)$action_user);
         $conn->commit();
@@ -474,7 +491,7 @@ try {
         $discountFields = so_discount_ready($conn) ? 'a.discount_pct, a.discount,' : '';
         $sql = "SELECT *, $discountFields a.cuscode, c.cusname,
         TRIM(CONCAT_WS(' ',c.idno,c.road,c.subdistrict,c.district,c.province,c.zipcode)) AS address,
-        a.remark,co.county_name,a.doc_status, a.issue_status,a.created_date, a.updated_date,
+        a.remark,co.county_name" . dn_sale_type_column($conn, 'a') . ",a.doc_status, a.issue_status,a.created_date, a.updated_date,
         concat(IFNULL(u.firstname, ''), ' ', IFNULL(u.lastname, '')) as created_by,concat(IFNULL(u2.firstname, ''), ' ', IFNULL(u2.lastname, '')) as updated_by ";
         $sql .= " FROM `dnmaster` as a ";
         $sql .= " left outer join `customer` as c on (a.cuscode)=(c.cuscode)";
@@ -493,7 +510,11 @@ try {
         if ($header) {
             $user = prevail_current_user($conn, $token);
             $permissions = role_permission($conn, $user["type"]);
-            $header["can_cancel"] = !empty($permissions["delivery-note"]["delete"]);
+            $header["cancel_missing"] = array_values(array_filter(array(
+                empty($permissions["delivery-note"]["delete"]) ? "ใบส่งของ" : null,
+                empty($permissions["sales-order"]["delete"]) ? "ใบขายสินค้า" : null,
+            )));
+            $header["can_cancel"] = !$header["cancel_missing"];
             $header["can_change_customer"] = !empty($permissions['delivery-note']['edit']) && !empty($permissions['sales-order']['edit']);
             if ($conn->query("SHOW TABLES LIKE 'delivery_customer_change'")->fetchColumn()) {
                 $history = $conn->prepare("SELECT h.old_customer,h.new_customer,h.sales_orders,h.price_mode,h.changed_at,

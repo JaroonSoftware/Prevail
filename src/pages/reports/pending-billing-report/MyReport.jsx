@@ -154,7 +154,7 @@ export default function PendingBillingReport() {
       <style>{`@media print{.pv-header,.pv-topnav,.ant-breadcrumb,.pb-noprint{display:none!important}.pb-report{padding:0!important}.ant-card{border:none!important}}`}</style>
       <Card className="pb-noprint" style={{ marginBottom: 16 }}>
         <Typography.Title level={3} style={{ color: "#006838", marginTop: 0 }}>รายงานลูกค้ารอออกใบวางบิล</Typography.Title>
-        <Typography.Text type="secondary">ใบส่งของที่ยังไม่ได้วางบิล (ไม่นับใบที่ยกเลิก) รวมใบขายข้อมูลเก่าที่รอวางบิล · แยกตามเดือนของวันที่ใบส่งของ</Typography.Text>
+        <Typography.Text type="secondary">ใบส่งของประเภทวางบิลที่ยังไม่ได้วางบิล (ไม่นับใบที่ยกเลิกและบิลเงินสด) รวมใบขายข้อมูลเก่าที่รอวางบิล · แยกตามเดือนของวันที่ใบส่งของ</Typography.Text>
 
         <Flex align="center" gap={12} wrap="wrap" style={{ marginTop: 16 }}>
           <b>สถานะ</b>

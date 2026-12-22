@@ -74,7 +74,7 @@ test("blocks paid receipts and preserves cancellation history", () => {
 });
 
 // Keep last: its result dialog stays open in the document body.
-test("cash bill tab picks delivery notes, needs no file and is sent as cash", async () => {
+test("cash bill tab picks delivery notes, requires a file and is sent as cash", async () => {
   requestService.get.mockImplementation(async (url) => ({ data: { data: url.includes("cash-notes")
     ? [{ dncode: "DN1", dndate: "2026-12-18", total_price: 250, discount: 10, legacy: 0 }] : "RE123" } }));
   requestService.post.mockClear();
@@ -92,11 +92,16 @@ test("cash bill tab picks delivery notes, needs no file and is sent as cash", as
   fireEvent.click(boxes[boxes.length - 1]);
   fireEvent.click(screen.getByText("ยืนยันเลือกเอกสาร"));
   await waitFor(() => expect(screen.getAllByText("240.00").length).toBeGreaterThan(0));
+  screen.getAllByLabelText("บันทึก").forEach((button) => expect(button.disabled).toBe(true));
+  fireEvent.change(screen.getByLabelText("ไฟล์แนบใบเสร็จ", { selector: "input" }),
+    { target: { files: [new File(["example"], "cash.pdf", { type: "application/pdf" })] } });
+  await waitFor(() => expect(screen.getAllByLabelText("บันทึก")[0].disabled).toBe(false));
   fireEvent.click(screen.getAllByLabelText("บันทึก")[0]);
   await waitFor(() => expect(requestService.post).toHaveBeenCalledTimes(1));
   const body = requestService.post.mock.calls[0][1];
   const payload = JSON.parse(body.get("payload"));
-  expect(body.get("file_count")).toBe("0");
+  expect(body.get("file_count")).toBe("1");
+  expect(body.get("files[]").name).toBe("cash.pdf");
   expect(payload.header).toMatchObject({ receipt_type: "cash", cuscode: "C1", grand_total_price: 240 });
   expect(payload.detail.map((row) => row.dncode)).toEqual(["DN1"]);
   expect(await screen.findByText("พิมพ์บิลเงินสด")).toBeTruthy();

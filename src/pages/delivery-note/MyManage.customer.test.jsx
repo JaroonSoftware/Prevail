@@ -88,3 +88,18 @@ test.each([
   expect(screen.queryByText("ยืนยันเปลี่ยนลูกค้า")).toBeNull();
   expect(screen.getByDisplayValue("OLD")).toBeTruthy();
 });
+
+test.each([
+  [["ใบขายสินค้า"], /ในเมนูใบขายสินค้า \(/],
+  [["ใบส่งของ", "ใบขายสินค้า"], /ในเมนูใบส่งของ และ ใบขายสินค้า \(/],
+  [[], null],
+])("cancelling needs the delete permission of both menus (missing %j)", async (missing, reason) => {
+  const data = documentData("OLD");
+  Object.assign(data.data.header, { cancel_missing: missing, can_cancel: !missing.length });
+  mockGet.mockResolvedValue(data);
+  await openEditor();
+  const button = screen.getByText("ยกเลิกใบส่งสินค้า").closest("button");
+  await waitFor(() => expect(button.disabled).toBe(!!missing.length));
+  if (reason) expect(screen.getByText(reason)).toBeTruthy();
+  else expect(screen.queryByText(/ยังไม่มีสิทธิ์/)).toBeNull();
+});

@@ -10,7 +10,7 @@ import { REPORT_TITLES } from './reportHelpers';
 import './history.css';
 
 const optionsService=OptionService();
-const defaultFilters=()=>({date_from:dayjs().startOf('month').format('YYYY-MM-DD'),date_to:dayjs().format('YYYY-MM-DD'),customer_from:'',customer_to:'',item_from:'',item_to:''});
+const defaultFilters=()=>({date_from:dayjs().startOf('month').format('YYYY-MM-DD'),date_to:dayjs().format('YYYY-MM-DD'),customer_from:'',customer_to:'',item_name:'',item_from:'',item_to:''});
 /* mode='customer' รายงานประวัติการขาย แยกตามลูกค้า | mode='product' รายงานขาย แยกตามสินค้า (ฟอร์มเดียวกัน) */
 export default function SalesHistoryCustomerReport({ mode = 'customer' }){
   const REPORT_TITLE = REPORT_TITLES[mode] || REPORT_TITLES.customer;
@@ -39,6 +39,8 @@ export default function SalesHistoryCustomerReport({ mode = 'customer' }){
     optionsService.optionsCustomer().then(res=>{if(active)setCustomers((res?.data?.data||[]).map(c=>({value:c.cuscode,label:c.cuscode+' — '+c.cusname})));}).catch(()=>{if(active)message.warning('โหลดรายชื่อลูกค้าไม่สำเร็จ สามารถกรอกรหัสลูกค้าในช่องค้นหาได้');});
     let filters=defaultFilters(),restore=false;
     try{const saved=JSON.parse(sessionStorage.getItem(storageKey)||'null');if(saved&&dayjs(saved.date_from).isValid()&&dayjs(saved.date_to).isValid()){filters={...filters,...saved};restore=true;}}catch{}
+    /* แยกตามลูกค้าค้นด้วยชื่อสินค้า ล้างช่วงรหัสสินค้าที่เคยจำไว้ ไม่ให้กรองโดยไม่มีช่องแสดง */
+    if(mode!=='product')filters={...filters,item_from:'',item_to:''};
     form.setFieldsValue({...filters,dates:[dayjs(filters.date_from),dayjs(filters.date_to)]});
     /* รายงานขาย แยกตามสินค้า: ไม่ประมวลผลเองตอนเปิดหน้า ต้องกด "แสดงรายงาน" ก่อน (ตัวกรองเดิมยังกรอกไว้ให้) */
     if(restore && mode!=='product')load(filters);
@@ -49,7 +51,7 @@ export default function SalesHistoryCustomerReport({ mode = 'customer' }){
   const readFilters=async()=>{
     const v=await form.validateFields();
     return {date_from:v.dates[0].format('YYYY-MM-DD'),date_to:v.dates[1].format('YYYY-MM-DD'),
-      customer_from:(v.customer_from||'').trim(),customer_to:(v.customer_to||'').trim(),item_from:(v.item_from||'').trim(),item_to:(v.item_to||'').trim()};
+      customer_from:(v.customer_from||'').trim(),customer_to:(v.customer_to||'').trim(),item_name:(v.item_name||'').trim(),item_from:(v.item_from||'').trim(),item_to:(v.item_to||'').trim()};
   };
   const search=async()=>{
     try{ await load(await readFilters()); }
@@ -89,8 +91,10 @@ export default function SalesHistoryCustomerReport({ mode = 'customer' }){
             </div>
           </Form.Item>
           {customerField('customer_from')}{customerField('customer_to')}
-          <Form.Item name="item_from" label="รหัสสินค้าจาก"><Input placeholder="ทั้งหมด" maxLength={40} /></Form.Item>
-          <Form.Item name="item_to" label="ถึงรหัสสินค้า"><Input placeholder="ทั้งหมด" maxLength={40} /></Form.Item>
+          {mode==='product'?<>
+            <Form.Item name="item_from" label="รหัสสินค้าจาก"><Input placeholder="ทั้งหมด" maxLength={40} /></Form.Item>
+            <Form.Item name="item_to" label="ถึงรหัสสินค้า"><Input placeholder="ทั้งหมด" maxLength={40} /></Form.Item>
+          </>:<Form.Item name="item_name" label="ชื่อสินค้า"><Input allowClear placeholder="ทั้งหมด (พิมพ์บางส่วนของชื่อได้)" maxLength={100} /></Form.Item>}
           <Form.Item label="เลือกลูกค้ารายเดียว"><Select showSearch allowClear options={customers} optionFilterProp="label" placeholder="เลือกเพื่อกำหนดรหัสจาก–ถึง" onChange={value=>{form.setFieldsValue({customer_from:value||'',customer_to:value||''});setDirty(true);}} /></Form.Item>
         </div>
         <div className="history-actions">

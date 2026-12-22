@@ -19,7 +19,7 @@ import {
   Table
 } from "antd";
 import { useState, useEffect, useRef } from "react";
-import { confirmLineValues } from "../../utils/lineValueWarning";
+import { confirmLineValues, nextRowId } from "../../utils/lineValueWarning";
 import OptionService from "../../service/Options.service";
 import QuotationService from "../../service/Quotation.service";
 import dayjs from "dayjs";
@@ -398,7 +398,7 @@ export default function ItemsManageForm({
                 setListDetail((state) => [
                   ...state,
                   {
-                    _rid: state.length + 1,
+                    _rid: nextRowId(state),
                     stcode: "",
                     stname: "",
                     qty: 1,

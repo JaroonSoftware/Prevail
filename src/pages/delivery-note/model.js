@@ -1,3 +1,4 @@
+import { saleTypeColumn } from "../../components/SaleTypeTag";
 import { docCodeCompare } from "../../utils/docCode";
 import DocumentLink from "../../components/DocumentLink";
 import { Button, Space } from "antd";
@@ -72,6 +73,7 @@ export const accessColumn = ({
       </Tooltip>
     ),
   },
+  saleTypeColumn,
   {
     title: "สถานะใบวางบิล",
     dataIndex: "billing_blcode",
@@ -375,7 +377,8 @@ export const columnsParametersEditable = (
           record,
           editable: col.editable,
           dataIndex: col.dataIndex,
-          childProps: col.dataIndex === "qty" ? { precision: 3, step: 0.001 } : undefined,
+          childProps: col.dataIndex === "qty" ? { min: 0, precision: 3, step: 0.001 }
+            : col.dataIndex === "price" ? { min: 0 } : undefined,
           title: col.title,
           // required: !!col?.required,
           type: col?.type || "input",

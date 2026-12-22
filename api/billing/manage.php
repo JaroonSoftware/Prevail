@@ -1,6 +1,7 @@
 <?php
 require_once dirname(__DIR__) . "/common/sales-quantity.php";
 require_once dirname(__DIR__) . "/common/discount.php";
+require_once dirname(__DIR__) . "/common/sale-type.php";
 ob_start();
 include_once(dirname(__FILE__, 2) . "/onload.php");
 include_once(dirname(__FILE__, 2) . "/common/fnc-code.php");
@@ -24,6 +25,7 @@ function billing_check_delivery_customer(PDO $db, array $detail, string $custome
         }
         $cash->execute([$code]);
         if ($paid = $cash->fetchColumn()) throw new RuntimeException("ใบส่งสินค้า $code ออกบิลเงินสด $paid แล้ว วางบิลซ้ำไม่ได้");
+        dn_assert_sale_type($db, (string)$code, 'credit');
     }
 }
 

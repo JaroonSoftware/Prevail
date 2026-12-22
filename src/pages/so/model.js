@@ -1,6 +1,8 @@
+import { saleTypeColumn } from "../../components/SaleTypeTag";
+import { isCashSale } from "../../utils/saleType";
 import { docCodeCompare } from "../../utils/docCode";
 import DocumentLink from "../../components/DocumentLink";
-import { Button,Space,Badge,Tooltip } from "antd"; 
+import { Button,Space,Badge,Tag,Tooltip } from "antd"; 
 
 // import { EditOutlined, QuestionCircleOutlined, DeleteOutlined } from "@ant-design/icons"; 
 import { EditableRow, EditableCell, RowDrag } from "../../components/table/TableEditAble";
@@ -69,6 +71,7 @@ export const accessColumn = ({handleEdit, handleView, handlePrintsData, handleCr
     },
     render: (v) => <Tooltip placement="topLeft" title={v}>{v}</Tooltip>, 
   },
+  saleTypeColumn,
   {
     title: "สถานะปริ้น",
     dataIndex: "print_status",
@@ -85,7 +88,9 @@ export const accessColumn = ({handleEdit, handleView, handlePrintsData, handleCr
     width: '13%',
     sorter: (a, b) => a.doc_status.localeCompare(b.doc_status),
     sortDirections: ["descend", "ascend"],
-    render: (data) => <TagSalesOrderStatus result={data} />,
+    /* บิลเงินสดไม่ผ่านใบวางบิล จึงแสดงขั้นตอนถัดไปให้ตรง */
+    render: (data, row) => isCashSale(row.sale_type) && data === "รอออกใบวางบิล"
+      ? <Tag color="orange">รอออกบิลเงินสด</Tag> : <TagSalesOrderStatus result={data} />,
   },
   { 
     title: "จัดทำโดย",
@@ -360,6 +365,7 @@ export const columnsParametersEditableWithDrag = (handleEditCell, optionsItems, 
           optionsStcode,
           childProps: {
             ...(colItem.dataIndex === "qty" ? { precision: 3, step: 0.001 } : {}),
+            ...(["qty", "price", "vat"].includes(colItem.dataIndex) ? { min: 0 } : {}),
             handleAddRow,
           },
         };
@@ -387,6 +393,7 @@ export const columnsParametersEditable = (handleEditCell, optionsItems, optionsS
           optionsStcode,
           childProps: {
             ...(colItem.dataIndex === "qty" ? { precision: 3, step: 0.001 } : {}),
+            ...(["qty", "price", "vat"].includes(colItem.dataIndex) ? { min: 0 } : {}),
             handleAddRow, // ส่งไปให้ EditableCell ผ่าน childProps
           },
         };
@@ -394,6 +401,8 @@ export const columnsParametersEditable = (handleEditCell, optionsItems, optionsS
     };
   });
 };
+export const NO_CANCEL_PERMISSION = "ยังไม่มีสิทธิ์ ลบ/ยกเลิก ในเมนูใบขายสินค้า";
+
 export const soForm = {
   socode: null,
   sodate: null,
@@ -408,6 +417,7 @@ export const soForm = {
   total_price: 0,
   vat: 7,
   grand_total_price: 0,
+  sale_type: "credit",
 }
 
 export const quotationDetailForm = {  

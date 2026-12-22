@@ -82,7 +82,11 @@ export const EditableCell = ({
     savedRef.current = true;
     try {
       warnLineValue(dataIndex, form.getFieldValue(dataIndex));
-      const values = await form.validateFields();
+      // Blur can also round or clamp the number, which restarts validation. Only real errors keep the cell open.
+      const values = await form.validateFields().catch((error) => {
+        if (error?.errorFields?.length) throw error;
+        return form.getFieldsValue();
+      });
       setEditing(false);
       handleEditCell({
         ...record,

@@ -1,5 +1,6 @@
 import { CancelReceipt, CancelledNotice, isCancelled } from "./ReceiptActions";
 import DocumentLink from "../../components/DocumentLink";
+import { FileControl } from "../file-control/file-control";
 /* eslint-disable react-hooks/exhaustive-deps */
 /* eslint-disable no-unused-vars */
 import { useEffect, useState } from "react";
@@ -456,6 +457,10 @@ export default function ReceiptView() {
           style={{ backgroundColor: "transparent" }}
           items={paymentItems}
         />
+
+        {!!reCode && (
+          <FileControl key={reCode} title="ไฟล์แนบใบเสร็จรับเงิน : " refcode={reCode} refs="receipt" noExpire readOnly={isCancelled(master)} />
+        )}
 
         <Descriptions
           bordered

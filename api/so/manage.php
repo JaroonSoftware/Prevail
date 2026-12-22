@@ -3,6 +3,8 @@ require_once dirname(__DIR__) . "/common/sales-quantity.php";
 
 require_once dirname(__DIR__) . "/common/packing.php";
 require_once dirname(__DIR__) . "/common/discount.php";
+require_once dirname(__DIR__) . "/common/sale-type.php";
+require_once dirname(__DIR__) . "/common/permission.php";
 /* ============================================================================
    แก้ใบขายที่ปริ้นหน้าถุงแล้ว
    - บรรทัดที่ รหัส/หน่วย/จำนวน/น้ำหนักต่อถุง เหมือนเดิม -> เก็บ barcode + สถานะปริ้นไว้ (ย้ายไปผูกบรรทัดใหม่)
@@ -129,6 +131,7 @@ try {
         $rest_json = file_get_contents("php://input");
         $_POST = json_decode($rest_json, true);
         extract($_POST, EXTR_OVERWRITE, "_");
+        check_sales_lines($detail);
         check_sales_quantities($conn, $detail, ['sodetail.qty']);
         $action_datetime = date("Y-m-d H:i:s");
         $action_user = $token->userid;
@@ -189,6 +192,7 @@ try {
         }
         /* ส่วนลดรวม % (0/3/5) */
         so_save_discount($conn, (string)$socode, ((array)$header)['discount_pct'] ?? 0, true);
+        so_save_sale_type($conn, (string)$socode, ((array)$header)['sale_type'] ?? null, true);
 
         $conn->commit();
         http_response_code(200);
@@ -197,6 +201,7 @@ try {
         $rest_json = file_get_contents("php://input");
         $_PUT = json_decode($rest_json, true);
         extract($_PUT, EXTR_OVERWRITE, "_");
+        check_sales_lines($detail);
         check_sales_quantities($conn, $detail, ['sodetail.qty']);
         $owner = $conn->prepare('SELECT cuscode FROM somaster WHERE socode=? FOR UPDATE');
         $owner->execute([$header['socode']]);
@@ -296,12 +301,13 @@ try {
         if ($labelPlan) so_label_apply($conn, (string)$header->socode, $labelPlan);
         /* ส่วนลดรวม % — ออกใบส่งของแล้วแก้ไม่ได้ (so_save_discount จะแจ้ง error) */
         so_save_discount($conn, (string)$header->socode, ((array)$header)['discount_pct'] ?? 0, false);
+        so_save_sale_type($conn, (string)$header->socode, ((array)$header)['sale_type'] ?? null, false);
 
         $conn->commit();
         http_response_code(200);
         echo json_encode(array("data" => array("code" => $code)));
     } else if ($_SERVER["REQUEST_METHOD"] == "DELETE") {
-        // $code = $_DELETE["code"];
+        assert_permission($conn, $token, "sales-order", "delete");
         $socode = $_GET["code"];
         $check = $conn->prepare("SELECT active_status, doc_status FROM somaster WHERE socode = :s FOR UPDATE");
         $check->execute(['s' => $socode]);
@@ -332,7 +338,7 @@ try {
         CONCAT(c.prename,' ',c.cusname) as cusname,CONCAT(COALESCE(c.idno, '') ,' ', COALESCE(c.road, ''),' ', COALESCE(c.subdistrict, ''),' ', COALESCE(c.district, ''),' ', COALESCE(c.province, ''),' ',COALESCE(c.zipcode, '') ) as address
         ,c.zipcode,c.contact,c.tel,c.fax,c.taxnumber,a.total_price,a.remark,a.active_status,a.doc_status, a.print_status,a.created_date,a.updated_date,
         concat(IFNULL(u.firstname, ''), ' ', IFNULL(u.lastname, '')) as created_by,
-        concat(IFNULL(u2.firstname, ''), ' ', IFNULL(u2.lastname, '')) as updated_by ";
+        concat(IFNULL(u2.firstname, ''), ' ', IFNULL(u2.lastname, '')) as updated_by " . so_sale_type_column($conn, 'a');
         $sql .= " FROM `somaster` as a ";
         $sql .= " left outer join `customer` as c on (a.cuscode)=(c.cuscode)";
         $sql .= " left join user u on a.created_by = u.code";
@@ -346,6 +352,10 @@ try {
             throw new PDOException("Geting data error => $error");
         }
         $header = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($header) {
+            $user = prevail_current_user($conn, $token);
+            $header["can_cancel"] = !empty(role_permission($conn, $user["type"])["sales-order"]["delete"]);
+        }
         if ($header && so_discount_ready($conn)) {
             $d = $conn->prepare("SELECT discount_pct FROM somaster WHERE socode = :s");
             $d->execute(array('s' => $header['socode']));

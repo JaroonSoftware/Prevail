@@ -6,6 +6,7 @@ http_response_code(400);
 $db = new DbConnect;
 $conn = $db->connect();
 require_once dirname(__DIR__, 2) . '/common/discount.php';
+require_once __DIR__ . '/billing.php';
 $discountJoin = dn_report_discount_join($conn);
 
 
@@ -14,8 +15,10 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $_POST = json_decode($rest_json, true);
 
     extract($_POST, EXTR_OVERWRITE, "_");
+    $billingFilter = array("from" => $sodate_form ?? "", "to" => $sodate_to ?? "", "cuscode" => $cuscode ?? "", "cusname" => $cusname ?? "", "doc" => $socode ?? "");
+    $byItem = !empty($stcode) || !empty($stname); // ใบขายข้อมูลเก่าไม่มีรายการสินค้า
 
-    // รายงานยอดขายตามลูกค้า: ใช้ข้อมูล "ใบส่งของ" (dnmaster/dndetail) · วันที่ = วันที่ใบส่งของ (เมนูบัญชี)
+    // รายงานยอดขายตามลูกค้า: ใช้ข้อมูล "ใบส่งของ" (dnmaster/dndetail) + ใบขายข้อมูลเก่าที่นำเข้า · วันที่ = วันที่ใบส่งของ (เมนูบัญชี)
     $socode = !empty($socode) ? "and (a.dncode like '%$socode%' or b.socode like '%$socode%')" : "";
     $cuscode = !empty($cuscode) ? "and c.cuscode like '%$cuscode%'" : "";
     $cusname = !empty($cusname) ? "and c.cusname like '%$cusname%'" : "";
@@ -64,8 +67,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $stmt->execute();
         $res = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+        $hasLegacy = legacy_sales_ready($conn);
+        if ($hasLegacy && !$byItem) $res = array_merge($res, customer_legacy_sales($conn, $billingFilter));
+        $billing = customer_billing_totals($conn, $billingFilter, $hasLegacy, so_discount_ready($conn));
+
         http_response_code(200);
-        echo json_encode(array("data" => $res));
+        echo json_encode(array("data" => $res, "billing" => $billing));
     } catch (mysqli_sql_exception $e) {
         http_response_code(400);
         echo json_encode(array('status' => '0', 'message' => $e->getMessage()));

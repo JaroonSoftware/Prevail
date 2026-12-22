@@ -46,8 +46,8 @@ const OptionService = () => {
   const optionsUser = (config = {}) => api.get(`${API_URL.OPTION_USER}`, { ignoreLoading : true, ...config });  
   const optionsCounty = (config = {}) => api.get(`${API_URL.OPTION_County}`, { ignoreLoading : true, ...config });  
   const optionsSO = (parm = {}, config = {}) => api.get(`${API_URL.OPTION_SO}?${getParmeter(parm)}`, { ignoreLoading : true, ...config });
-  const optionsCustomerPendingDN = (config = {}) => api.get(`${API_URL.OPTION_CUSTOMER_PENDING_DN}`, { ignoreLoading : true, ...config });
-  const optionsCustomerPendingBL = (config = {}) => api.get(`${API_URL.OPTION_CUSTOMER_PENDING_BL}`, { ignoreLoading : true, ...config });
+  const optionsCustomerPendingDN = (config = {}, saleType = "") => api.get(`${API_URL.OPTION_CUSTOMER_PENDING_DN}${saleType ? `?sale_type=${saleType}` : ""}`, { ignoreLoading : true, ...config });
+  const optionsCustomerPendingBL = (config = {}, saleType = "") => api.get(`${API_URL.OPTION_CUSTOMER_PENDING_BL}${saleType ? `?sale_type=${saleType}` : ""}`, { ignoreLoading : true, ...config });
   const optionsCustomerPendingRE = (config = {}) => api.get(`${API_URL.OPTION_CUSTOMER_PENDING_RE}`, { ignoreLoading : true, ...config });
 
   return {

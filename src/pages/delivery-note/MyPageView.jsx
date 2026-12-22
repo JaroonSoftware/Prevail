@@ -1,5 +1,7 @@
+import SaleTypeTag from "../../components/SaleTypeTag";
 import DocumentLink from "../../components/DocumentLink";
 import { isCashBill } from "../../utils/cashBill";
+import { isCashSale } from "../../utils/saleType";
 /* eslint-disable react-hooks/exhaustive-deps */
 /* eslint-disable no-unused-vars */
 import React, { useEffect, useState } from "react";
@@ -89,7 +91,7 @@ export default function DeliveryNoteView() {
       },
       {
         label: "สถานะ",
-        children: <TagDeliveryNoteStatus result={h?.doc_status} />,
+        children: <><SaleTypeTag type={h?.sale_type} /><TagDeliveryNoteStatus result={h?.doc_status} /></>,
       },
       { label: "รหัสลูกค้า", children: h?.cuscode || "" },
       {
@@ -269,7 +271,7 @@ export default function DeliveryNoteView() {
                 >ยืนยัน/ตัดสต๊อก</Button>
       )}
       <Button icon={<PrinterOutlined />} onClick={handlePrint} className='bn-center bn-primary-outline'>
-        Print Delivery Note
+        {isCashSale(master?.sale_type) ? "พิมพ์บิลเงินสด" : "Print Delivery Note"}
       </Button>
     </Space>
   );

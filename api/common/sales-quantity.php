@@ -12,6 +12,19 @@ function sales_quantity_milli($value): int
     return (int)round($scaled);
 }
 
+/** ใบขายและใบส่งของ: จำนวนต้องมากกว่า 0 และราคาต้องไม่ติดลบ */
+function check_sales_lines(array $rows): void
+{
+    foreach (array_values($rows) as $i => $row) {
+        $row = (array)$row;
+        $qty = $row['qty'] ?? null;
+        $price = $row['price'] ?? 0;
+        $name = 'แถวที่ ' . ($i + 1) . ' ' . ($row['stcode'] ?? '');
+        if (!is_numeric($qty) || $qty <= 0) throw new RuntimeException("$name: จำนวนต้องมากกว่า 0");
+        if ($price !== '' && (!is_numeric($price) || $price < 0)) throw new RuntimeException("$name: ราคาไม่ถูกต้องหรือติดลบ");
+    }
+}
+
 // Older installations silently round DECIMAL(...,2) even in strict SQL mode.
 function check_sales_quantities(PDO $db, array $rows, array $columns): void
 {

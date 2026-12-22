@@ -109,6 +109,15 @@
   color: var(--dry-accent);
 }
 
+/* โหมดจัดอันดับ: เพิ่มยอดวางบิลและยอดจ่ายจริง (ทับความกว้างใน @media print ด้วย) */
+.sales-by-customer-print-page.sales-by-customer-ranking {
+  --sales-grid-template: 80px minmax(150px, 2fr) 112px 84px 118px 118px 118px;
+}
+
+.sales-by-customer-ranking .sales-by-customer-grid {
+  gap: 10px;
+}
+
 @media print {
   .sales-by-customer-print-screen {
     background: linear-gradient(180deg, #f4efe6 0%, #edf2f7 100%) !important;

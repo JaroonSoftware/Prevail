@@ -2,15 +2,18 @@
 include_once(dirname(__FILE__, 2)."/onload.php");
 $db = new DbConnect;
 $conn = $db->connect(); 
+require_once __DIR__ . "/sale-type.php";
 
 if ($_SERVER["REQUEST_METHOD"] == "GET"){
     extract($_GET, EXTR_OVERWRITE, "_"); 
     // $type_code = !empty($type) ? "and i.typecode = '$type'" : "";
     try { 
         $res = null;
+        $saleType = so_sale_type_filter($conn, 'i', $sale_type ?? '');
+        $saleTypeColumn = so_sale_type_column($conn, 'i');
         
-        $sql = "SELECT i.socode, i.sodate, i.customer_po, c.cuscode, c.cusname, c.prename, c.idno, c.road, c.subdistrict, c.district, c.province, c.zipcode, i.doc_status
-         FROM somaster as i inner join `customer` as c on (i.cuscode=c.cuscode) where c.cuscode= '$cuscode' and i.doc_status != 'ยกเลิก' and i.doc_status = 'รอออกใบส่งของ'
+        $sql = "SELECT i.socode, i.sodate, i.customer_po, c.cuscode, c.cusname, c.prename, c.idno, c.road, c.subdistrict, c.district, c.province, c.zipcode, i.doc_status $saleTypeColumn
+         FROM somaster as i inner join `customer` as c on (i.cuscode=c.cuscode) where c.cuscode= '$cuscode' and i.doc_status != 'ยกเลิก' and i.doc_status = 'รอออกใบส่งของ' $saleType
          order by CHAR_LENGTH(i.socode) DESC, i.socode DESC";
             // $type_code
             $stmt = $conn->prepare($sql); 

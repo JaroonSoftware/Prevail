@@ -20,6 +20,7 @@ import {
 
 import ReportService from "../../../service/Report.service";
 import { formatMoney } from "../../../utils/util";
+import { billingTotals, rankByBilling } from "../../../utils/customerBilling";
 import {
   saveMyAccessSearchCookie,
   loadMyAccessSearchCookie,
@@ -38,13 +39,17 @@ import {
 const rpservice = ReportService();
 const RangePicker = DatePicker.RangePicker;
 const SCREEN_CUSTOMER_REPORT_GRID_TEMPLATE = "116px 2.8fr 160px 110px 170px";
+const RANKING_GRID_TEMPLATE = "90px 2fr 120px 90px 130px 130px 130px";
 
 const SalesByCustomerReport = () => {
   const [form] = Form.useForm();
   const [listDetail, setListDetail] = useState([]);
+  const [billing, setBilling] = useState([]);
   const isFirstLoadRef = useRef(true);
   const dateRange = Form.useWatch("sodate", form);
   const viewMode = Form.useWatch("viewMode", form) || CUSTOMER_REPORT_MODE.NORMAL;
+  const isRanking = viewMode === CUSTOMER_REPORT_MODE.RANKING;
+  const gridTemplate = isRanking ? RANKING_GRID_TEMPLATE : SCREEN_CUSTOMER_REPORT_GRID_TEMPLATE;
 
   const getIgnoreLoading = useCallback(() => {
     const ignoreLoading = !isFirstLoadRef.current;
@@ -56,9 +61,10 @@ const SalesByCustomerReport = () => {
     rpservice
       .getSalesByCustomer(data, { ignoreLoading: getIgnoreLoading() })
       .then((res) => {
-        const { data } = res.data;
+        const { data, billing } = res.data;
 
         setListDetail(Array.isArray(data) ? data : []);
+        setBilling(Array.isArray(billing) ? billing : []);
       })
       .catch((err) => {
         console.log(err);
@@ -117,9 +123,13 @@ const SalesByCustomerReport = () => {
 
   const reportTitle = useMemo(() => getCustomerReportTitle(viewMode), [viewMode]);
   const customerRows = useMemo(
-    () => buildCustomerSummary(listDetail, { mode: viewMode }),
-    [listDetail, viewMode]
+    () => {
+      const rows = buildCustomerSummary(listDetail, { mode: viewMode });
+      return isRanking ? rankByBilling(rows, billing) : rows;
+    },
+    [listDetail, billing, viewMode, isRanking]
   );
+  const billTotals = useMemo(() => billingTotals(customerRows), [customerRows]);
   const reportTotals = useMemo(() => buildCustomerTotals(customerRows), [customerRows]);
 
   const totalSoCount = useMemo(
@@ -226,8 +236,13 @@ const SalesByCustomerReport = () => {
                   </span>
                 </Typography.Title>
                 <Typography.Text type="secondary">
-                  สรุปยอดขายจากใบส่งของแยกตามลูกค้า (ตามวันที่ใบส่งของ) พร้อมจำนวนบิล ปริมาณขาย และยอดสุทธิ
+                  สรุปยอดขายจากใบส่งของและใบขายข้อมูลเก่า แยกตามลูกค้า (ตามวันที่ใบส่งของ) พร้อมจำนวนบิล ปริมาณขาย และยอดสุทธิ
                 </Typography.Text>
+                {isRanking && (
+                  <Typography.Text type="secondary" style={{ display: "block" }}>
+                    เรียงตามยอดวางบิลล่าสุดของใบส่งของในช่วงนี้ (ไม่ว่าวางบิลวันไหน) · ยอดจ่ายจริง = เงินที่รับแล้วของใบชุดเดียวกัน
+                  </Typography.Text>
+                )}
               </div>
               <Form
                 form={form}
@@ -326,7 +341,7 @@ const SalesByCustomerReport = () => {
                   <div style={{ textAlign: "right" }}>
                     <div>หน้า : 1</div>
                     <div>จำนวนลูกค้า : {customerRows.length}</div>
-                    <div>จำนวนใบส่งของ : {totalSoCount}</div>
+                    <div>จำนวนใบ : {totalSoCount}</div>
                   </div>
                 </Flex>
 
@@ -337,7 +352,7 @@ const SalesByCustomerReport = () => {
                     borderTop: "1px solid #111827",
                     borderBottom: "1px solid #111827",
                     display: "grid",
-                    gridTemplateColumns: SCREEN_CUSTOMER_REPORT_GRID_TEMPLATE,
+                    gridTemplateColumns: gridTemplate,
                     gap: 10,
                     fontWeight: 700,
                   }}
@@ -348,7 +363,9 @@ const SalesByCustomerReport = () => {
                   {/* <div style={{ textAlign: "right" }}>จำนวนรวม</div> */}
                   <div style={{ textAlign: "right" }}>ยอดก่อน VAT</div>
                   <div style={{ textAlign: "right" }}>VAT</div>
-                  <div style={{ textAlign: "right" }}>ยอดรวมสุทธิ</div>
+                  <div style={{ textAlign: "right" }}>{isRanking ? "ยอดขายสุทธิ" : "ยอดรวมสุทธิ"}</div>
+                  {isRanking && <div style={{ textAlign: "right" }}>ยอดวางบิล</div>}
+                  {isRanking && <div style={{ textAlign: "right" }}>ยอดจ่ายจริง</div>}
                   {/* <div >ขายล่าสุด</div> */}
                 </div>
 
@@ -362,7 +379,7 @@ const SalesByCustomerReport = () => {
                       key={row.key}
                       style={{
                         display: "grid",
-                        gridTemplateColumns: SCREEN_CUSTOMER_REPORT_GRID_TEMPLATE,
+                        gridTemplateColumns: gridTemplate,
                         gap: 10,
                         padding: "8px 0",
                         borderBottom: index === customerRows.length - 1 ? "none" : "1px dotted #d1d5db",
@@ -394,6 +411,8 @@ const SalesByCustomerReport = () => {
                       <div style={{ textAlign: "right", color: "#1d4ed8" }}>
                         {formatMoney(row.totalNet, 2, 2)}
                       </div>
+                      {isRanking && <div style={{ textAlign: "right" }}>{formatMoney(row.billedTotal, 2, 2)}</div>}
+                      {isRanking && <div style={{ textAlign: "right", color: "#389e0d" }}>{formatMoney(row.paidTotal, 2, 2)}</div>}
                       {/* <div>{formatThaiDate(row.lastSaleDate)}</div> */}
                     </div>
                   ))
@@ -406,7 +425,7 @@ const SalesByCustomerReport = () => {
                       paddingTop: 10,
                       borderTop: "2px solid #111827",
                       display: "grid",
-                      gridTemplateColumns: SCREEN_CUSTOMER_REPORT_GRID_TEMPLATE,
+                      gridTemplateColumns: gridTemplate,
                       gap: 10,
                       fontWeight: 700,
                       fontSize: 14,
@@ -428,6 +447,8 @@ const SalesByCustomerReport = () => {
                     <div style={{ textAlign: "right", color: "#1d4ed8" }}>
                       {formatMoney(reportTotals.totalNet, 2, 2)}
                     </div>
+                    {isRanking && <div style={{ textAlign: "right" }}>{formatMoney(billTotals.billed, 2, 2)}</div>}
+                    {isRanking && <div style={{ textAlign: "right", color: "#389e0d" }}>{formatMoney(billTotals.paid, 2, 2)}</div>}
                   </div>
                 )}
               </div>

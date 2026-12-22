@@ -4,6 +4,7 @@ include_once(dirname(__FILE__, 2)."/onload.php");
 http_response_code(400);
 $db = new DbConnect;
 $conn = $db->connect();
+require_once dirname(__DIR__) . "/common/sale-type.php";
 
 if ($_SERVER["REQUEST_METHOD"] == "POST"){
     $rest_json = file_get_contents("php://input");
@@ -18,6 +19,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST"){
     // $spname_cdt = !empty($spname) ? "and e.spname like '%$spname%'" : "";
     $created_by = !empty($created_by) ? "and ( u.firstname like '%$created_by%' or u.lastname like '%$created_by%' )" : "";
     $doc_status = !empty($doc_status) ? "and a.doc_status = '$doc_status'" : "";
+    $saleTypeColumn = so_sale_type_column($conn, 'a');
+    $saleType = in_array($sale_type ?? '', array('credit', 'cash'), true) ? so_sale_type_filter($conn, 'a', $sale_type) : '';
     $sodate = "";
     if( !empty($sodate_form) && !empty($sodate_to) ) {
         $sodate = "and date_format( a.sodate, '%Y-%m-%d' ) >= '$sodate_form' and date_format( a.sodate, '%Y-%m-%d' ) <= '$sodate_to' ";
@@ -26,7 +29,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST"){
     try {
         $sql = "
         SELECT
-        a.socode,a.sodate,a.deldate,a.customer_po,a.cuscode,c.cusname,a.print_status,a.doc_status,concat(IFNULL(u.firstname, ''), ' ', IFNULL(u.lastname, '')) created_name
+        a.socode,a.sodate,a.deldate,a.customer_po,a.cuscode,c.cusname,a.print_status,a.doc_status,concat(IFNULL(u.firstname, ''), ' ', IFNULL(u.lastname, '')) created_name $saleTypeColumn
         from somaster a
         left join customer c on a.cuscode = c.cuscode
         left join user u on a.created_by = u.code
@@ -37,6 +40,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST"){
         $customer_po
         $created_by
         $doc_status
+        $saleType
         $sodate
         order by CHAR_LENGTH(a.socode) desc, a.socode desc ;";
 

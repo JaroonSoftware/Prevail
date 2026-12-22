@@ -2,11 +2,13 @@ import DeliverySummary from "./DeliverySummary";
 import CustomerChange from "./CustomerChange";
 import { deliveryAmounts, remainingQuantity } from "../../utils/deliveryAmounts";
 import DocumentNumberPreview from "../../components/DocumentNumberPreview";
+import SaleTypeTag from "../../components/SaleTypeTag";
+import { SALE_TYPES } from "../../utils/saleType";
 import DocumentLink from "../../components/DocumentLink";
 import { isCashBill } from "../../utils/cashBill";
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useEffect, useState } from "react";
-import { confirmLineValues, lineInputProps } from "../../utils/lineValueWarning";
+import { confirmLineValues, invalidLineMessage, lineInputProps } from "../../utils/lineValueWarning";
 import {
   Button,
   Alert,
@@ -86,6 +88,16 @@ function DeliveryNoteManage() {
 
   const [formDetail, setFormDetail] = useState(DEFALUT_CHECK_DELIVERY);
 
+  /* ประเภทที่จะออกใบส่งของ: กรองลูกค้าและใบขายให้เห็นเฉพาะประเภทนี้ (แก้ไขใบเดิม = ตามใบขาย) */
+  const [saleType, setSaleType] = useState(salesOrder?.sale_type || "credit");
+  const creating = config?.action === "create";
+  const handleSaleType = (type) => {
+    setSaleType(type);
+    setListDetail([]);
+    setFormDetail((state) => ({ ...DEFALUT_CHECK_DELIVERY, dndate: state.dndate, doc_status: state.doc_status }));
+    form.setFieldsValue({ cuscode: undefined, cusname: undefined, address: undefined });
+  };
+
   const [billingInfo, setBillingInfo] = useState(null);
   const [billingChecking, setBillingChecking] = useState(config?.action !== "create");
   const receiptLocked = billingChecking || !!billingInfo?.hasReceipt || ["ชำระเงินไม่ครบ", "ชำระเงินครบแล้ว", "ชำระเงินยังไม่ครบ", "ชำระครบแล้ว", "ยกเลิก"].includes(formDetail?.doc_status);
@@ -107,7 +119,7 @@ function DeliveryNoteManage() {
     setExtraSoLoading(true);
     try {
       const r = await soservice.getbycus(`${encodeURIComponent(formDetail.cuscode)}&month=${extraMonth.format("YYYY-MM")}`, { ignoreLoading: true });
-      setExtraSoList(r?.data?.data || []);
+      setExtraSoList((r?.data?.data || []).filter((so) => (so.sale_type || "credit") === (formDetail.sale_type || "credit")));
     } catch (e) {
       message.error("โหลดรายการใบขายสินค้าไม่สำเร็จ");
     } finally {
@@ -249,6 +261,7 @@ function DeliveryNoteManage() {
         const header = {
           ...formDetail,
           dncode: dnCode,
+          ...(creating ? { sale_type: saleType } : {}),
           discount_pct: v.discount_pct,
           total_price: amounts.gross,
           dndate: dayjs(form.getFieldValue("dndate")).format("YYYY-MM-DD"),
@@ -256,6 +269,8 @@ function DeliveryNoteManage() {
         };
 
         const detail = listDetail;
+        const invalid = invalidLineMessage(detail);
+        if (invalid) return message.warning(invalid);
         if (!(await confirmLineValues(detail))) return;
         // console.log(formDetail);
         const parm = { header, detail };
@@ -403,7 +418,7 @@ function DeliveryNoteManage() {
     : formDetail.doc_status === "ยกเลิก" ? "ใบส่งสินค้านี้ยกเลิกแล้ว"
     : billingInfo?.hasBilling ? `ยกเลิกไม่ได้เพราะอยู่ใน${isCashBill(billingInfo.blcode) ? "บิลเงินสด" : "ใบวางบิล"} ${billingInfo.blcode}`
     : receiptLocked ? "เอกสารถูกล็อกหรือยังตรวจสอบการชำระเงินไม่ได้"
-    : formDetail.can_cancel !== true ? "ยังไม่มีสิทธิ์ ลบ/ยกเลิก ในเมนูใบส่งของ"
+    : formDetail.can_cancel !== true ? `ยังไม่มีสิทธิ์ ลบ/ยกเลิก ในเมนู${(formDetail.cancel_missing || ["ใบส่งของ"]).join(" และ ")} (ยกเลิกใบส่งของจะยกเลิกใบขายที่อ้างอิงด้วย)`
     : "";
 
   const handleCancleDN = () => {
@@ -481,6 +496,15 @@ function DeliveryNoteManage() {
     <>
       <Space size="small" direction="vertical" className="flex gap-2">
         <Row gutter={[8, 8]} className="m-0">
+          <Col xs={24}>
+            <Form.Item label="ประเภทการขาย" className="!mb-1"
+              extra={creating && !salesOrder ? "แสดงเฉพาะลูกค้าและใบขายของประเภทที่เลือก" : "เป็นไปตามใบขายสินค้า"}>
+              {creating && !salesOrder ? (
+                <Radio.Group optionType="button" buttonStyle="solid" options={SALE_TYPES} value={saleType}
+                  aria-label="ประเภทการขาย" onChange={(event) => handleSaleType(event.target.value)} />
+              ) : <SaleTypeTag type={creating ? saleType : formDetail.sale_type} />}
+            </Form.Item>
+          </Col>
           <Col xs={24} md={10} lg={8} xxl={6}>
             <Form.Item
               name="cuscode"
@@ -773,7 +797,7 @@ function DeliveryNoteManage() {
           values={(v) => {
             handleChoosedCustomers(v);
           }}
-          fetchOptions={config?.action === "create" ? opservice.optionsCustomerPendingDN : undefined}
+          fetchOptions={creating ? () => opservice.optionsCustomerPendingDN({}, saleType) : undefined}
           showPendingSO={config?.action === "create"}
         ></ModalCustomers>
       )}
@@ -783,6 +807,7 @@ function DeliveryNoteManage() {
           show={openProduct}
           close={() => setOpenProduct(false)}
           cuscode={form.getFieldValue("cuscode")}
+          saleType={creating ? saleType : formDetail.sale_type}
           values={(v) => {
             handleChoosedSO(v);
           }}

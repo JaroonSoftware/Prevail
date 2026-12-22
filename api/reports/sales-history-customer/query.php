@@ -28,6 +28,13 @@ function sales_history_query(PDO $conn, $input, $mode = 'customer') {
             if ($value !== '') { $params[$key] = $value; $where[] = "$column $operator :$key"; }
         }
     }
+    /* ชื่อสินค้า ไทยหรืออังกฤษ พิมพ์บางส่วนได้ หลายคำเว้นวรรคต้องพบครบทุกคำ */
+    $name = $input['item_name'] ?? '';
+    if (!is_string($name) || strlen($name) > 400) throw new InvalidArgumentException('ชื่อสินค้าที่ค้นหาไม่ถูกต้อง');
+    foreach (preg_split('/\s+/u', trim($name), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $i => $word) {
+        $params["name_th$i"] = $params["name_en$i"] = '%' . addcslashes($word, '\\%_') . '%';
+        $where[] = "(COALESCE(i.stname, b.stcode) LIKE :name_th$i OR i.stnameEN LIKE :name_en$i)";
+    }
     require_once dirname(__DIR__, 2) . '/common/discount.php';
     $discountJoin = dn_report_discount_join($conn);
     $order = $mode === 'product'

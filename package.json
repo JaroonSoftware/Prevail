@@ -78,6 +78,7 @@
     ]
   },
   "devDependencies": {
+    "@swc/core": "^1.16.31",
     "autoprefixer": "^10.4.17",
     "postcss": "^8.4.35",
     "postcss-nesting": "^12.0.2",

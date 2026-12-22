@@ -4,13 +4,14 @@ import { useNavigate } from "react-router-dom";
 
 import { Card } from "antd";
 import { Collapse, Form, Flex, Row, Col, Space } from "antd";
-import { Input, Button, Table, message, DatePicker, Typography } from "antd";
+import { Input, Button, Select, Table, message, DatePicker, Typography } from "antd";
 import {
   SearchOutlined,
   ClearOutlined,
   FileAddOutlined,
 } from "@ant-design/icons";
 import { accessColumn } from "./model";
+import { SALE_TYPES } from "../../utils/saleType";
 
 import dayjs from "dayjs";
 import DNService from "../../service/DeliveryNote.service";
@@ -96,6 +97,11 @@ const MyAccess = () => {
         <Col xs={24} sm={8} md={8} lg={8} xl={8}>
           <Form.Item label="ชื่อลูกค้า" name="cusname">
             <Input placeholder="ใส่ชื่อลูกค้า" />
+          </Form.Item>
+        </Col>
+        <Col xs={24} sm={8} md={8} lg={8} xl={8}>
+          <Form.Item label="ประเภทการขาย" name="sale_type">
+            <Select placeholder="-- ทั้งหมด --" allowClear style={{ width: "100%", height: 40 }} options={SALE_TYPES} />
           </Form.Item>
         </Col>
       </Row>

@@ -2,6 +2,7 @@
 include_once(dirname(__FILE__, 2)."/onload.php");
 $db = new DbConnect;
 $conn = $db->connect(); 
+require_once __DIR__ . "/sale-type.php";
 
 if ($_SERVER["REQUEST_METHOD"] == "GET"){
     extract($_GET, EXTR_OVERWRITE, "_"); 
@@ -16,6 +17,7 @@ if ($_SERVER["REQUEST_METHOD"] == "GET"){
                 inner join bl_master bm on bd.blcode = bm.blcode
                 where bm.doc_status != 'ยกเลิก' and bm.active_status = 'Y'
             )";
+        $status_filter .= dn_sale_type_filter($conn, 's', $sale_type ?? '');
         $socode_filter = "";
 
         if (!empty($socode)) {

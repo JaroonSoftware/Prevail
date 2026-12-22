@@ -18,9 +18,8 @@ try {
     if ($method === 'POST') {
         $input = json_decode($_POST['payload'] ?? '', true);
         $cash = ($input['header']['receipt_type'] ?? '') === 'cash';
-        // ใบเสร็จจากใบวางบิลต้องแนบไฟล์ ส่วนบิลเงินสดแนบหรือไม่แนบก็ได้
-        $fileCount = (int)($_POST['file_count'] ?? 0);
-        $uploads = $cash && $fileCount === 0 && empty($_FILES['files']) ? [] : re_uploads($_FILES['files'] ?? [], $fileCount);
+        // ต้องแนบไฟล์ก่อนบันทึกเสมอ ทั้งใบเสร็จจากใบวางบิลและบิลเงินสด
+        $uploads = re_uploads($_FILES['files'] ?? [], (int)($_POST['file_count'] ?? 0));
         $header = $input['header'] ?? [];
         $detail = $input['detail'] ?? [];
         if (!$detail || empty($header['cuscode']) || empty($header['redate'])) {
@@ -65,7 +64,7 @@ try {
                     WHERE d.blcode=? AND s.active_status='Y' AND s.doc_status<>'ยกเลิก'", [$user,$bill]);
             }
         }
-        if ($uploads || !$cash) re_store_files($conn,$code,$uploads,$user,$saved);
+        re_store_files($conn,$code,$uploads,$user,$saved);
         $result = ['data'=>['code'=>$code,'document_code'=>$code]];
     } elseif ($method === 'PUT') {
         $header = json_decode(file_get_contents('php://input'),true)['header'] ?? [];
