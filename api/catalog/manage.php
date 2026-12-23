@@ -1,6 +1,7 @@
 <?php
 
 require_once dirname(__DIR__) . "/common/packing.php";
+require_once dirname(__DIR__) . "/common/sales-quantity.php";
 ob_start();
 include_once(dirname(__FILE__, 2) . "/onload.php");
 include_once(dirname(__FILE__, 2) . "/common/fnc-code.php");
@@ -49,6 +50,9 @@ try {
             if (!$date || $date->format('Y-m-d') !== $value) throw new Exception('กรุณาระบุวันที่ใช้งานให้ครบถ้วนและถูกต้อง');
         }
         if ($inputHeader['start_date'] > $inputHeader['stop_date']) throw new Exception('วันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น');
+        // ชุดที่มีราคา 0 อยู่แล้วยังต้องปิดการใช้งานได้ แต่เปิดใช้ไม่ได้จนกว่าจะใส่ราคาครบ
+        $closing = $_SERVER['REQUEST_METHOD'] === 'PUT' && ($inputHeader['active_status'] ?? '') === 'N';
+        if (!$closing) check_catalog_prices($payload['detail'] ?? []);
         $customers = $payload['customer'] ?? [];
         if (!is_array($customers) || !$customers) throw new Exception('กรุณาเลือกลูกค้าอย่างน้อย 1 ราย');
         $lookup = $conn->prepare('SELECT cuscode FROM customer WHERE cuscode = :code');

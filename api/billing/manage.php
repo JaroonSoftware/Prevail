@@ -43,6 +43,8 @@ try {
         $rest_json = file_get_contents("php://input");
         $_POST = json_decode($rest_json, true);
         extract($_POST, EXTR_OVERWRITE, "_");
+        // ยอดยกมาจากระบบเก่าไม่มีรหัสสินค้า จึงไม่ตรวจราคา
+        check_sales_lines(array_filter($detail, function ($d) { return trim((string)($d['stcode'] ?? '')) !== ''; }));
         check_sales_quantities($conn, $detail, ['bl_detail.qty']);
         billing_check_delivery_customer($conn, $detail, $header['cuscode']);
 
@@ -127,6 +129,8 @@ try {
         $rest_json = file_get_contents("php://input");
         $_PUT = json_decode($rest_json, true);
         extract($_PUT, EXTR_OVERWRITE, "_");
+        // ยอดยกมาจากระบบเก่าไม่มีรหัสสินค้า จึงไม่ตรวจราคา
+        check_sales_lines(array_filter($detail, function ($d) { return trim((string)($d['stcode'] ?? '')) !== ''; }));
         check_sales_quantities($conn, $detail, ['bl_detail.qty']);
         billing_check_delivery_customer($conn, $detail, $header['cuscode']);
         $header = (object)$header;

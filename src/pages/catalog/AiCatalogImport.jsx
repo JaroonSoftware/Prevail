@@ -9,7 +9,7 @@ import ItemsManage from "../items/MyManage";
       เลือกลูกค้า ตรวจอีกครั้ง แล้วกด Save ที่หน้านั้น
    ============================================================================ */
 import React, { useMemo, useState } from "react";
-import { confirmLineValues, lineInputProps } from "../../utils/lineValueWarning";
+import { blockInvalidLines, lineInputProps } from "../../utils/lineValueWarning";
 import { useNavigate } from "react-router-dom";
 import {
   Alert, Button, Card, Checkbox, DatePicker, Flex, Input, InputNumber, Segmented,
@@ -147,7 +147,7 @@ function AiCatalogImport() {
     });
     if (!chosen.length && !pendingRows.length) return message.warning("ยังไม่ได้เลือกรายการที่จะนำเข้า");
     if (chosen.some((l) => l.price == null)) return message.warning("มีรายการที่เลือกแต่ยังไม่มีราคา");
-    if (!(await confirmLineValues(chosen, ["price"], "นำเข้าต่อ"))) return;
+    if (blockInvalidLines(chosen.map((l) => ({ ...l, stname: l.name })), ["price"], "นำเข้าไม่ได้ มีสินค้าราคา 0")) return;
 
     /* จำชื่อในไฟล์ที่ผู้ใช้แก้/ยืนยัน + ตั้งหมวดให้สินค้าที่ยังไม่มีหมวด (ไม่สำเร็จก็ไปต่อได้) */
     try {

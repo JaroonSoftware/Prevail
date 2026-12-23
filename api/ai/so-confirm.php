@@ -55,6 +55,12 @@ try {
             . ' — เปลี่ยนเป็นสินค้าที่ใช้งาน หรือเปิดการใช้งานสินค้านั้นในหน้าข้อมูลสินค้า');
     }
 
+    $st = $conn->prepare("SELECT d.stcode, i.stname FROM sodetail d LEFT JOIN items i ON i.stcode = d.stcode
+                          WHERE d.socode = :s AND (ROUND(COALESCE(d.price, 0), 2) <= 0 OR COALESCE(d.qty, 0) <= 0) ORDER BY d.code");
+    $st->execute(array('s' => $socode));
+    $zero = array_map(function ($r) { return trim($r['stcode'] . ' ' . $r['stname']); }, $st->fetchAll(PDO::FETCH_ASSOC));
+    if ($zero) throw new AiUserException('ยืนยันใบขายไม่ได้ ราคาและจำนวนต้องมากกว่า 0: ' . implode(', ', $zero));
+
     /* จำทุกบรรทัดที่มาจาก PO: ชื่อ/รหัสสินค้าลูกค้าใน PO = สินค้าที่ใช้จริงตอนยืนยัน
        (รวมบรรทัดที่ผู้ใช้เปลี่ยนสินค้าในตาราง — ครั้งหน้า AI จับคู่ถูกเอง) */
     $learned = 0;

@@ -9,7 +9,7 @@
    กด "นำไปใช้" แก้ตารางบนหน้าจอเท่านั้น ผู้ใช้ต้องกด Save ที่หน้าแคตตาล็อกอีกครั้ง
    ============================================================================ */
 import React, { useMemo, useState } from "react";
-import { confirmLineValues, lineInputProps } from "../../utils/lineValueWarning";
+import { blockInvalidLines, lineInputProps } from "../../utils/lineValueWarning";
 import {
   Alert, Button, Checkbox, Flex, InputNumber, Modal, Select, Space, Spin, Table, Tabs, Tag, Typography, Upload, message,
 } from "antd";
@@ -116,7 +116,7 @@ export default function CatalogPriceScan({ open, onClose, listDetail = [], onApp
   const diffState = (l) => diffPick[l.stcode] ?? { use: true, price: Number(l.price) };
   const newState = (l) => newPick[l.stcode] ?? { use: false, price: l.price != null ? Number(l.price) : null };
 
-  const apply = async () => {
+  const apply = () => {
     const { diff, added, unmatched, missing } = result;
     const priceUpdates = {};
     const changes = [];
@@ -140,7 +140,7 @@ export default function CatalogPriceScan({ open, onClose, listDetail = [], onApp
       raw_name: l.name, name_en: l.name_en, unit: l.unit, price: l.price,
       group_name: l.group, cust_code: l.code, source_file: l.file,
     }));
-    if (!(await confirmLineValues([...changes, ...additions], ["price"], "นำไปใช้ต่อ"))) return;
+    if (blockInvalidLines([...changes, ...additions], ["price"], "นำไปใช้ไม่ได้ มีสินค้าราคา 0")) return;
     onApply({ priceUpdates, additions, removals, pending });
     message.success(`แก้ราคา ${Object.keys(priceUpdates).length} · เพิ่ม ${additions.length} · ลบ ${removals.length} · รอสร้างสินค้า ${pending.length} รายการ — กด Save เพื่อบันทึก`);
     reset();

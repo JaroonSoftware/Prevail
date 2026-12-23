@@ -176,7 +176,7 @@ function CustomerPrices({ cuscode, date, today, onDate, catalogs, openCatalog })
       columns={[
         { title: "สินค้า", key: "item", render: (_, r) => <div className="cat-ov-item"><b>{r.stname}</b><small>{r.stcode}</small></div> },
         ...(catalogs.length > 1 ? [{ title: "จากแคตตาล็อก", key: "catalog", width: "28%", render: (_, r) => name(r.catalog_code) }] : []),
-        { title: "หน่วย", dataIndex: "unit", width: 90 },
+        { title: "หน่วย", dataIndex: "unit", width: "10%" },
         { title: "ราคาชุดก่อน", key: "previous", align: "right", width: 120, render: (_, r) => (r.previous_price === null ? "-" : comma(Number(r.previous_price), 3, 2)) },
         { title: "%", key: "pct", align: "right", width: 90, render: (_, r) => { const v = pctChange(r); return <span className={tone(v)}>{pctText(v)}</span>; } },
         { title: "ราคาขาย", key: "price", align: "right", fixed: "right", width: 110, render: (_, r) => <b className={Number(r.price) > 0 ? undefined : "cat-ov-missing"}>{comma(Number(r.price || 0), 3, 2)}</b> },

@@ -1,6 +1,7 @@
 <?php
 
 require_once dirname(__DIR__) . "/common/packing.php";
+require_once dirname(__DIR__) . "/common/sales-quantity.php";
 require_once dirname(__DIR__) . "/common/permission.php";
 ob_start();
 include_once(dirname(__FILE__, 2) . "/onload.php");
@@ -17,6 +18,7 @@ try {
         $rest_json = file_get_contents("php://input");
         $_POST = json_decode($rest_json, true);
         extract($_POST, EXTR_OVERWRITE, "_");
+        check_sales_lines($detail);
         $action_datetime = date("Y-m-d H:i:s");
         $action_user = $token->userid;
         $socode = document_number($conn, 'socode', true);
@@ -77,6 +79,7 @@ try {
         $rest_json = file_get_contents("php://input");
         $_PUT = json_decode($rest_json, true);
         extract($_PUT, EXTR_OVERWRITE, "_");
+        check_sales_lines($detail);
         $detail = !$packingReady ? $detail : packing_prepare_lines($conn, $detail, (string)$header["cuscode"], (string)$header["socode"]);
         $action_datetime = date("Y-m-d H:i:s");
         $action_user = $token->userid;

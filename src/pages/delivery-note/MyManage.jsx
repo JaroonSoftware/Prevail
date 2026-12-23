@@ -8,7 +8,7 @@ import DocumentLink from "../../components/DocumentLink";
 import { isCashBill } from "../../utils/cashBill";
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useEffect, useState } from "react";
-import { confirmLineValues, invalidLineMessage, lineInputProps } from "../../utils/lineValueWarning";
+import { blockInvalidLines, lineInputProps } from "../../utils/lineValueWarning";
 import {
   Button,
   Alert,
@@ -133,14 +133,14 @@ function DeliveryNoteManage() {
     listDetail.some((x) => x.socode === so?.socode && String(x.stcode) === String(stcode))
   );
 
-  const addExtra = async () => {
+  const addExtra = () => {
     if (!extra.stcode) return message.warning("กรุณาเลือกสินค้า");
     if (!(Number(extra.qty) > 0)) return message.warning("จำนวนต้องมากกว่า 0");
     if (!extra.unit) return message.warning("กรุณาเลือกหน่วย");
     if (!extra.socode) return message.warning("กรุณาเลือกใบขายสินค้าที่จะเพิ่มรายการนี้เข้าไป");
-    if (!(await confirmLineValues([extra], ["price"], "เพิ่มรายการต่อ"))) return;
-
     const it = itemOptions.find((o) => o.value === extra.stcode);
+    if (blockInvalidLines([{ ...extra, stname: it?.stname }], ["price"], "เพิ่มรายการไม่ได้ ราคาเป็น 0")) return;
+
     setListDetail((prev) => [...prev, {
       _new: true, code: `new-${Date.now()}`, socode: extra.socode, stcode: extra.stcode, stname: it?.stname || "",
       qty: Number(extra.qty), price: Number(extra.price || 0), unit: extra.unit,
@@ -269,9 +269,7 @@ function DeliveryNoteManage() {
         };
 
         const detail = listDetail;
-        const invalid = invalidLineMessage(detail);
-        if (invalid) return message.warning(invalid);
-        if (!(await confirmLineValues(detail))) return;
+        if (blockInvalidLines(detail)) return;
         // console.log(formDetail);
         const parm = { header, detail };
         // console.log(parm);

@@ -1,13 +1,16 @@
 import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Modal } from "antd";
 import { MemoryRouter } from "react-router-dom";
 import DeliveryNoteManage from "./MyManage";
 
 const mockGet = jest.fn();
 const mockChange = jest.fn();
 const mockBilling = jest.fn();
+const mockUpdate = jest.fn();
 jest.mock("../../service/DeliveryNote.service", () => () => ({
   get: (...args) => mockGet(...args),
+  update: (...args) => mockUpdate(...args),
   changeCustomer: (...args) => mockChange(...args),
 }));
 jest.mock("../../service/BillingNote.Service", () => () => ({ checkBillingByDncode: (...args) => mockBilling(...args) }));
@@ -102,4 +105,19 @@ test.each([
   await waitFor(() => expect(button.disabled).toBe(!!missing.length));
   if (reason) expect(screen.getByText(reason)).toBeTruthy();
   else expect(screen.queryByText(/ยังไม่มีสิทธิ์/)).toBeNull();
+});
+
+test("a zero price cannot be saved", async () => {
+  const data = documentData("OLD");
+  data.data.detail[0].price = "0.00";
+  mockGet.mockResolvedValue(data);
+  const error = jest.spyOn(Modal, "error").mockImplementation(() => {});
+  const confirm = jest.spyOn(Modal, "confirm").mockImplementation(() => {});
+  await openEditor();
+  fireEvent.click(screen.getAllByText("Save")[0]);
+  await waitFor(() => expect(error).toHaveBeenCalledTimes(1));
+  render(error.mock.calls[0][0].content);
+  expect(screen.getByText("ราคาต้องมากกว่า 0").closest("li").textContent).toContain("แถวที่ 1 P1 สินค้าเดิม");
+  expect(confirm).not.toHaveBeenCalled();
+  expect(mockUpdate).not.toHaveBeenCalled();
 });

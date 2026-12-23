@@ -513,7 +513,8 @@ export const EditableCell = ({
         style={{
           paddingRight: 8,
           height: !!fieldType ? 64 : 32,
-          border: missingValue ? "1px solid #d48806" : "1px solid #eee",
+          background: missingValue ? "#fff1f0" : undefined,
+          border: missingValue ? "1px solid #cf1322" : "1px solid #eee",
           borderRadius: 6,
           lineHeight: "1.4rem",
           outline: "none",

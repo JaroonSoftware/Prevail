@@ -1,7 +1,7 @@
 import DocumentNumberPreview from "../../components/DocumentNumberPreview";
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useEffect, useState, useRef } from "react";
-import { confirmLineValues } from "../../utils/lineValueWarning";
+import { blockInvalidLines } from "../../utils/lineValueWarning";
 import { Button, Form, Table, Typography, message, InputNumber, Modal } from "antd";
 import {
   Card,
@@ -234,7 +234,9 @@ function CatalogManage() {
         const staleUnit = listDetail.some(d => listCustomer.some(c => d.customer_packing?.[c.cuscode] != null && d.customer_packing_units?.[c.cuscode] && d.customer_packing_units[c.cuscode] !== d.unit));
         if (staleUnit) throw new Error("กรุณาตั้งขนาดถุงใหม่ให้ตรงหน่วยสินค้า");
         const detail = listDetail;
-        if (!(await confirmLineValues(detail, ["price"]))) return;
+        // A catalog that already holds zero prices can still be switched off.
+        const closing = isEditMode && header.active_status === "N";
+        if (!closing && blockInvalidLines(detail, ["price"], "บันทึกไม่ได้ มีสินค้าราคา 0")) return;
         const customer = listCustomer;
         const pending = listPending.map(({ _pid, pending_id, ...p }) => p);
         const parm = { header, detail, customer, pending };

@@ -75,6 +75,8 @@ function re_create_cash(PDO $db, string $code, array $header, array $detail, $us
         $lines = re_query($db, 'INSERT INTO bl_detail (blcode,socode,dncode,stcode,qty,price,unit)
             SELECT ?,socode,dncode,stcode,qty,price,unit FROM dndetail WHERE dncode=? ORDER BY code', [$code,$note])->rowCount();
         if (!$lines) throw new RuntimeException("ใบส่งของ $note ไม่มีรายการสินค้า");
+        $zero = re_query($db, 'SELECT stcode FROM bl_detail WHERE blcode=? AND dncode=? AND ROUND(COALESCE(price,0),2)<=0', [$code,$note])->fetchAll(PDO::FETCH_COLUMN);
+        if ($zero) throw new RuntimeException("ออกบิลเงินสดไม่ได้ ใบส่งของ $note มีสินค้าราคา 0: " . implode(', ', $zero) . ' กรุณาแก้ราคาที่ใบส่งของก่อน');
     }
     bill_apply_discount($db, $code);
     $bill = re_query($db, 'SELECT total_price,discount,total_price-discount AS net FROM bl_master WHERE blcode=?', [$code])->fetch(PDO::FETCH_ASSOC);

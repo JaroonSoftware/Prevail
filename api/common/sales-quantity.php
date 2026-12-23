@@ -12,17 +12,36 @@ function sales_quantity_milli($value): int
     return (int)round($scaled);
 }
 
-/** ใบขายและใบส่งของ: จำนวนต้องมากกว่า 0 และราคาต้องไม่ติดลบ */
+/** ต่ำกว่า 0.01 ถือเป็น 0 เพราะราคาแบบ 2 ตำแหน่งจะถูกปัดเหลือ 0.00 */
+function sales_price_is_zero($price): bool
+{
+    return !is_numeric($price) || round((float)$price, 2) <= 0;
+}
+
+/** ใบขาย ใบส่งของ และใบวางบิล: จำนวนและราคาต้องมากกว่า 0 */
 function check_sales_lines(array $rows): void
 {
     foreach (array_values($rows) as $i => $row) {
         $row = (array)$row;
         $qty = $row['qty'] ?? null;
-        $price = $row['price'] ?? 0;
-        $name = 'แถวที่ ' . ($i + 1) . ' ' . ($row['stcode'] ?? '');
+        $price = $row['price'] ?? null;
+        $name = 'บันทึกไม่ได้ แถวที่ ' . ($i + 1) . ' ' . trim(($row['dncode'] ?? '') . ' ' . ($row['stcode'] ?? '') . ' ' . ($row['stname'] ?? ''));
         if (!is_numeric($qty) || $qty <= 0) throw new RuntimeException("$name: จำนวนต้องมากกว่า 0");
-        if ($price !== '' && (!is_numeric($price) || $price < 0)) throw new RuntimeException("$name: ราคาไม่ถูกต้องหรือติดลบ");
+        if (sales_price_is_zero($price)) throw new RuntimeException("$name: ราคาต้องมากกว่า 0");
     }
+}
+
+/** แคตตาล็อก: ทุกสินค้าต้องมีราคามากกว่า 0 */
+function check_catalog_prices(array $rows): void
+{
+    $zero = [];
+    foreach ($rows as $row) {
+        $row = (array)$row;
+        $price = $row['price'] ?? null;
+        if (sales_price_is_zero($price)) $zero[] = trim(($row['stcode'] ?? '') . ' ' . ($row['stname'] ?? ''));
+    }
+    if ($zero) throw new RuntimeException('บันทึกไม่ได้ มีสินค้าราคา 0 จำนวน ' . count($zero) . ' รายการ: '
+        . implode(', ', array_slice($zero, 0, 5)) . (count($zero) > 5 ? ' ...' : ''));
 }
 
 // Older installations silently round DECIMAL(...,2) even in strict SQL mode.

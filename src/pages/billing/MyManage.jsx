@@ -1,7 +1,7 @@
 import DocumentNumberPreview from "../../components/DocumentNumberPreview";
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useEffect, useState } from "react";
-import { confirmLineValues, lineInputProps } from "../../utils/lineValueWarning";
+import { blockInvalidLines, lineInputProps } from "../../utils/lineValueWarning";
 import {
   Button,
   DatePicker,
@@ -298,7 +298,8 @@ function BillingnoteManage() {
           discount: form.getFieldValue("discount"),
         };
         const detail = listDetail;
-        if (!(await confirmLineValues(detail))) return;
+        // Balances imported from the old system have no product code.
+        if (blockInvalidLines(detail.filter((d) => String(d.stcode ?? "").trim()))) return;
 
         const parm = { header, detail };
         // console.log(detail);

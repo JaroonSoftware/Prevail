@@ -1,7 +1,7 @@
 import DocumentNumberPreview from "../../components/DocumentNumberPreview";
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useEffect, useState, useRef } from "react";
-import { confirmLineValues, invalidLineMessage, nextRowId } from "../../utils/lineValueWarning";
+import { blockInvalidLines, confirmLineValues, nextRowId } from "../../utils/lineValueWarning";
 import { describeError } from "../../utils/errorThai";
 import {
   Button,
@@ -522,9 +522,7 @@ function MyManage() {
           discount_pct: Number(formDetail?.discount_pct || 0),
         };
         const detail = listDetail;
-        const invalid = invalidLineMessage(detail);
-        if (invalid) return message.warning(invalid);
-        if (!(await confirmLineValues(detail))) return;
+        if (blockInvalidLines(detail)) return;
         if (catalogBusy.current || catalogRequest !== itemRequest.current) {
           return message.warning("ราคาเปลี่ยนระหว่างตรวจรายการ กรุณาตรวจสอบแล้วบันทึกอีกครั้ง");
         }

@@ -1,7 +1,7 @@
 /* eslint-disable testing-library/no-node-access, testing-library/no-render-in-setup */
 import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { message } from "antd";
+import { Modal } from "antd";
 import { MemoryRouter } from "react-router-dom";
 import { requestService } from "../../service/Request.service";
 import SalesOrderManage from "./MyManage";
@@ -46,13 +46,22 @@ test("a row added after a delete is edited on its own", async () => {
   expect(cells("price")).toEqual(["10.000", "10.000", "55.000"]);
 });
 
-test("negative values never reach the order and zero quantity is not saved", async () => {
-  const warning = jest.spyOn(message, "warning").mockImplementation(() => {});
+test("negative values never reach the order and zero quantity or price is not saved", async () => {
+  const error = jest.spyOn(Modal, "error").mockImplementation(() => {});
+  const confirm = jest.spyOn(Modal, "confirm").mockImplementation(() => {});
   await edit("price", 1, "-5");
   expect(cells("price")[1]).not.toContain("-");
   await edit("qty", 1, "0");
   fireEvent.click(screen.getAllByText("Save")[0]);
-  await waitFor(() => expect(warning).toHaveBeenCalledWith("แถวที่ 2 B B: จำนวนต้องมากกว่า 0"));
+  await waitFor(() => expect(error).toHaveBeenCalledTimes(1));
+  await edit("price", 2, "0");
+  fireEvent.click(screen.getAllByText("Save")[0]);
+  await waitFor(() => expect(error).toHaveBeenCalledTimes(2));
+  render(error.mock.calls[1][0].content);
+  expect(screen.getByText("ราคาต้องมากกว่า 0").closest("li").textContent).toContain("แถวที่ 3 C C");
+  // The rejected -5 was clamped to 0, so row 2 is missing both values.
+  expect(screen.getByText("จำนวนต้องมากกว่า 0 และราคาต้องมากกว่า 0")).toBeTruthy();
+  expect(confirm).not.toHaveBeenCalled();
   expect(requestService.put).not.toHaveBeenCalled();
 });
 

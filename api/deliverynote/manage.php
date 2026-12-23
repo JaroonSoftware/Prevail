@@ -365,7 +365,7 @@ try {
                 $price = (float)($n['price'] ?? 0);
                 if ($so === '') throw new Exception("รายการ $st: ยังไม่ได้เลือกใบขายสินค้าที่จะเพิ่มเข้าไป");
                 if ($qty <= 0) throw new Exception("รายการ $st: จำนวนต้องมากกว่า 0");
-                if ($price < 0) throw new Exception("รายการ $st: ราคาต้องไม่ติดลบ");
+                if (sales_price_is_zero($price)) throw new Exception("รายการ $st: ราคาต้องมากกว่า 0");
                 $soChk->execute(array('s' => $so));
                 $soRow = $soChk->fetch(PDO::FETCH_ASSOC);
                 if (!$soRow) throw new Exception("ไม่พบใบขายสินค้า $so");
